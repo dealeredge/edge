@@ -1,0 +1,712 @@
+/**
+ * Workflow Stage Manager for DealerEdge Extension
+ * Manages workflow state, stage transitions, and event emission
+ */
+import {
+  STAGE_METADATA,
+  getAllStagesInOrder,
+  isValidStageTransition,
+} from "../constants/extension-stages";
+import {
+  WorkflowStage,
+  StageStatus,
+  WorkflowState,
+  StageProgress,
+  ExtensionError,
+  WorkflowEvents,
+  StageStartedMessage,
+  StageProgressMessage,
+  StageCompletedMessage,
+  StageFailedMessage,
+  StageRetryMessage,
+  TabClosedMessage,
+  WorkflowStartedMessage,
+  WorkflowCompletedMessage,
+  WorkflowFailedMessage,
+  OtpRequiredMessage,
+  ErrorCategory,
+  ClaimMetadata,
+} from "../types/extension";
+import { logger } from "./logger";
+
+/**
+ * Event listener type
+ */
+type EventListener<T> = (data: T) => void;
+
+/**
+ * Workflow Manager class
+ * Handles workflow state management, stage transitions, and event emission
+ */
+export class WorkflowManager {
+  private state: WorkflowState;
+  private eventListeners: Map<keyof WorkflowEvents, EventListener<any>[]> =
+    new Map();
+  private readonly STORAGE_KEY_PREFIX = "dealeredge_workflow_";
+
+  constructor(
+    correlationId: string,
+    claimId: string,
+    oemName: string,
+    claimMetadata?: ClaimMetadata
+  ) {
+    // Initialize state
+    this.state = this.createInitialState(
+      correlationId,
+      claimId,
+      oemName,
+      claimMetadata
+    );
+
+    // Try to restore from localStorage
+    const saved = this.loadState(correlationId);
+    if (saved) {
+      this.state = saved;
+      // Preserve new metadata if provided (in case of re-initialization)
+      if (claimMetadata) {
+        this.state.claimMetadata = claimMetadata;
+      }
+      logger.info("Restored workflow state from storage", {
+        correlationId,
+        stage: saved.currentStage || "none",
+      });
+    } else {
+      logger.info("Created new workflow state", {
+        correlationId,
+      });
+    }
+  }
+
+  /**
+   * Create initial workflow state
+   */
+  private createInitialState(
+    correlationId: string,
+    claimId: string,
+    oemName: string,
+    claimMetadata?: ClaimMetadata
+  ): WorkflowState {
+    const stages = getAllStagesInOrder();
+    const stageProgress: Record<WorkflowStage, StageProgress> = {} as Record<
+      WorkflowStage,
+      StageProgress
+    >;
+
+    // Initialize all stages as pending
+    stages.forEach((stage) => {
+      stageProgress[stage] = {
+        stage,
+        status: StageStatus.PENDING,
+      };
+    });
+
+    return {
+      correlationId,
+      claimId,
+      oemName,
+      currentStage: null,
+      stages: stageProgress,
+      overallStatus: "idle",
+      claimMetadata,
+    };
+  }
+
+  /**
+   * Start workflow
+   */
+  public start(tabId?: number): void {
+    console.log("[WorkflowManager] Starting workflow", {
+      correlationId: this.state.correlationId,
+      claimId: this.state.claimId,
+      oemName: this.state.oemName,
+      tabId,
+    });
+
+    this.state.overallStatus = "running";
+    this.state.startedAt = new Date().toISOString();
+    this.state.tabId = tabId;
+
+    logger.info("Workflow started", {
+      correlationId: this.state.correlationId,
+      metadata: {
+        claimId: this.state.claimId,
+        oemName: this.state.oemName,
+        tabId,
+      },
+    });
+
+    this.saveState();
+
+    console.log("[WorkflowManager] About to emit workflowStarted event");
+    // Emit workflowStarted event to trigger overlay display
+    this.emit("workflowStarted", {
+      correlationId: this.state.correlationId,
+      claimId: this.state.claimId,
+      oemName: this.state.oemName,
+      tabId,
+    });
+    console.log("[WorkflowManager] workflowStarted event emitted");
+  }
+
+  /**
+   * Handle stage started message
+   */
+  public handleStageStarted(message: StageStartedMessage): void {
+    const { stage, correlationId } = message;
+
+    // Validate transition
+    if (!isValidStageTransition(this.state.currentStage, stage)) {
+      logger.warn("Invalid stage transition attempted", {
+        correlationId,
+        metadata: {
+          from: this.state.currentStage || "null",
+          to: stage,
+        },
+      });
+    }
+
+    // Update state
+    this.state.currentStage = stage;
+    this.state.stages[stage] = {
+      stage,
+      status: StageStatus.IN_PROGRESS,
+      startedAt: new Date().toISOString(),
+    };
+
+    const metadata = STAGE_METADATA[stage];
+    logger.logStageTransition(
+      metadata.displayName,
+      "started",
+      correlationId || this.state.correlationId,
+      metadata.order,
+      message.totalStages
+    );
+
+    this.saveState();
+    this.emit("stageStarted", message);
+  }
+
+  /**
+   * Handle stage progress update
+   */
+  public handleStageProgress(message: StageProgressMessage): void {
+    const { stage, currentAction, progress, correlationId } = message;
+
+    if (this.state.currentStage !== stage) {
+      logger.warn("Received progress for non-current stage", {
+        correlationId,
+        metadata: {
+          expected: this.state.currentStage,
+          received: stage,
+        },
+      });
+      return;
+    }
+
+    // Update stage progress
+    this.state.stages[stage] = {
+      ...this.state.stages[stage],
+      currentAction,
+      progress,
+    };
+
+    logger.debug(`Stage progress: ${currentAction}`, {
+      correlationId,
+      stage,
+      metadata: { progress },
+    });
+
+    this.saveState();
+    this.emit("stageProgress", message);
+  }
+
+  /**
+   * Handle stage completed
+   */
+  public handleStageCompleted(message: StageCompletedMessage): void {
+    const { stage, duration, correlationId, stageNumber, totalStages } =
+      message;
+
+    // Update stage
+    this.state.stages[stage] = {
+      ...this.state.stages[stage],
+      status: StageStatus.COMPLETED,
+      completedAt: new Date().toISOString(),
+      duration,
+    };
+
+    const metadata = STAGE_METADATA[stage];
+    logger.logStageTransition(
+      metadata.displayName,
+      "completed",
+      correlationId || this.state.correlationId,
+      stageNumber,
+      totalStages,
+      duration
+    );
+
+    // Check if workflow is complete
+    if (stageNumber === totalStages) {
+      this.completeWorkflow(true);
+    }
+
+    this.saveState();
+    this.emit("stageCompleted", message);
+  }
+
+  /**
+   * Handle stage failed
+   */
+  public handleStageFailed(message: StageFailedMessage): void {
+    const { stage, error, willRetry, retryCount, correlationId } = message;
+
+    // DEDUPLICATION: Skip if workflow is already cancelled
+    // This prevents "Failed to submit claim" errors when user cancels
+    if (this.state.overallStatus === "cancelled") {
+      logger.debug("Ignoring stage failed - workflow already cancelled", {
+        correlationId,
+        metadata: { stage, error: error.message },
+      });
+      return;
+    }
+
+    // Update stage
+    this.state.stages[stage] = {
+      ...this.state.stages[stage],
+      status: willRetry ? StageStatus.RETRYING : StageStatus.FAILED,
+      error,
+      retryCount,
+    };
+
+    const metadata = STAGE_METADATA[stage];
+    logger.logStageTransition(
+      metadata.displayName,
+      "failed",
+      correlationId || this.state.correlationId,
+      metadata.order,
+      getAllStagesInOrder().length
+    );
+
+    logger.error(`Stage failed: ${error.message}`, {
+      correlationId,
+      stage,
+      metadata: {
+        category: error.category,
+        willRetry,
+        retryCount,
+      },
+    });
+
+    // If not retrying, mark workflow as failed
+    if (!willRetry) {
+      this.completeWorkflow(false, error);
+    }
+
+    this.saveState();
+    this.emit("stageFailed", message);
+  }
+
+  /**
+   * Handle stage retry
+   */
+  public handleStageRetry(message: StageRetryMessage): void {
+    const { stage, retryCount, maxRetries, delayMs, reason, correlationId } =
+      message;
+
+    logger.logRetry(
+      STAGE_METADATA[stage].displayName,
+      retryCount,
+      maxRetries,
+      reason,
+      correlationId || this.state.correlationId,
+      delayMs
+    );
+
+    this.emit("stageRetry", message);
+  }
+
+  /**
+   * Handle tab closed (user cancellation)
+   */
+  public handleTabClosed(message: TabClosedMessage): void {
+    const { reason, lastStage, correlationId } = message;
+
+    // DEDUPLICATION: Skip if workflow is already cancelled
+    // This prevents multiple snackbars when TAB_CLOSED arrives via multiple channels (port + storage)
+    if (this.state.overallStatus === "cancelled") {
+      logger.debug("Ignoring duplicate tab closed notification - workflow already cancelled", {
+        correlationId,
+        metadata: { reason },
+      });
+      return;
+    }
+
+    this.state.overallStatus = "cancelled";
+    this.state.completedAt = new Date().toISOString();
+
+    logger.warn("Workflow cancelled - tab closed", {
+      correlationId,
+      metadata: {
+        reason,
+        lastStage: lastStage || this.state.currentStage,
+      },
+    });
+
+    this.saveState();
+    this.emit("workflowCancelled", message);
+  }
+
+  /**
+   * Handle workflow started message from extension
+   * This is received when the extension begins processing
+   */
+  public handleWorkflowStartedFromExtension(
+    message: WorkflowStartedMessage
+  ): void {
+    const { payload, correlationId } = message;
+
+    logger.info("Workflow started from extension", {
+      correlationId,
+      metadata: {
+        claimId: payload.claimId,
+        tabId: payload.tabId,
+      },
+    });
+
+    // Update tabId if provided
+    if (payload.tabId) {
+      this.state.tabId = payload.tabId;
+    }
+
+    // Mark workflow as running if not already
+    if (this.state.overallStatus === "idle") {
+      this.state.overallStatus = "running";
+      this.state.startedAt = new Date().toISOString();
+    }
+
+    this.saveState();
+    this.emit("workflowStarted", {
+      correlationId: this.state.correlationId,
+      claimId: this.state.claimId,
+      oemName: this.state.oemName,
+      tabId: payload.tabId,
+    });
+  }
+
+  /**
+   * Handle workflow completed message from extension
+   */
+  public handleWorkflowCompletedFromExtension(
+    message: WorkflowCompletedMessage
+  ): void {
+    const { payload, correlationId } = message;
+
+    logger.info("Workflow completed from extension", {
+      correlationId,
+      metadata: {
+        claimId: payload.claimId,
+        result: payload.result,
+      },
+    });
+
+    this.completeWorkflow(true);
+  }
+
+  /**
+   * Handle workflow failed message from extension
+   */
+  public handleWorkflowFailedFromExtension(
+    message: WorkflowFailedMessage
+  ): void {
+    const { payload, correlationId } = message;
+
+    // DEDUPLICATION: Skip if workflow is already cancelled
+    // This prevents "Failed to submit claim" errors when user cancels
+    if (this.state.overallStatus === "cancelled") {
+      logger.debug("Ignoring workflow failed - workflow already cancelled", {
+        correlationId,
+        metadata: { claimId: payload.claimId, error: payload.error.message },
+      });
+      return;
+    }
+
+    logger.error("Workflow failed from extension", {
+      correlationId,
+      metadata: {
+        claimId: payload.claimId,
+        error: payload.error,
+      },
+    });
+
+    const extensionError: ExtensionError = {
+      message: payload.error.message,
+      category: payload.error.category as ErrorCategory,
+      stage: payload.error.stage,
+      retryable: payload.error.category === ErrorCategory.RETRYABLE,
+    };
+
+    this.completeWorkflow(false, extensionError);
+  }
+
+  /**
+   * Handle OTP required message from extension
+   * Emits event for UI to show OTP input overlay
+   */
+  public handleOtpRequired(message: OtpRequiredMessage): void {
+    const { payload, correlationId } = message;
+
+    logger.info("OTP required from extension", {
+      correlationId,
+      metadata: {
+        message: payload.message,
+        inputVisible: payload.inputVisible,
+      },
+    });
+
+    // Emit a custom event that UI components can listen to
+    if (typeof window !== "undefined") {
+      const otpEvent = new CustomEvent("otpRequired", {
+        detail: {
+          workflowManager: this,
+          message: payload.message,
+          inputVisible: payload.inputVisible,
+          correlationId: this.state.correlationId,
+        },
+      });
+      window.dispatchEvent(otpEvent);
+    }
+  }
+
+  /**
+   * Complete workflow
+   */
+  private completeWorkflow(success: boolean, error?: ExtensionError): void {
+    // DEDUPLICATION: Skip if workflow is already cancelled
+    // This prevents "Failed to submit claim" when workflow is cancelled
+    if (this.state.overallStatus === "cancelled") {
+      logger.debug("Ignoring completeWorkflow - workflow already cancelled", {
+        correlationId: this.state.correlationId,
+        metadata: { success, error: error?.message },
+      });
+      return;
+    }
+
+    this.state.overallStatus = success ? "completed" : "failed";
+    this.state.completedAt = new Date().toISOString();
+
+    if (this.state.startedAt) {
+      const start = new Date(this.state.startedAt).getTime();
+      const end = new Date(this.state.completedAt).getTime();
+      this.state.totalDuration = end - start;
+    }
+
+    logger.info(`Workflow ${success ? "completed" : "failed"}`, {
+      correlationId: this.state.correlationId,
+      duration: this.state.totalDuration,
+      metadata: {
+        success,
+        claimId: this.state.claimId,
+      },
+    });
+
+    if (error) {
+      this.emit("workflowError", {
+        correlationId: this.state.correlationId,
+        error,
+      });
+    }
+
+    this.emit("workflowCompleted", {
+      correlationId: this.state.correlationId,
+      success,
+    });
+
+    this.saveState();
+  }
+
+  /**
+   * Get current state (immutable copy)
+   */
+  public getState(): Readonly<WorkflowState> {
+    return { ...this.state };
+  }
+
+  /**
+   * Get current stage progress
+   */
+  public getCurrentStageProgress(): StageProgress | null {
+    if (!this.state.currentStage) return null;
+    return this.state.stages[this.state.currentStage];
+  }
+
+  /**
+   * Get stage progress by stage
+   */
+  public getStageProgress(stage: WorkflowStage): StageProgress {
+    return this.state.stages[stage];
+  }
+
+  /**
+   * Check if workflow is active
+   */
+  public isActive(): boolean {
+    return this.state.overallStatus === "running";
+  }
+
+  /**
+   * Check if workflow is complete
+   */
+  public isComplete(): boolean {
+    return (
+      this.state.overallStatus === "completed" ||
+      this.state.overallStatus === "failed"
+    );
+  }
+
+  /**
+   * Save state to localStorage
+   */
+  private saveState(): void {
+    try {
+      const key = `${this.STORAGE_KEY_PREFIX}${this.state.correlationId}`;
+      localStorage.setItem(key, JSON.stringify(this.state));
+    } catch (error) {
+      logger.error("Failed to save workflow state", {
+        correlationId: this.state.correlationId,
+        metadata: { error },
+      });
+    }
+  }
+
+  /**
+   * Load state from localStorage
+   */
+  private loadState(correlationId: string): WorkflowState | null {
+    try {
+      const key = `${this.STORAGE_KEY_PREFIX}${correlationId}`;
+      const data = localStorage.getItem(key);
+      return data ? JSON.parse(data) : null;
+    } catch (error) {
+      logger.error("Failed to load workflow state", {
+        correlationId,
+        metadata: { error },
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Clear saved state
+   */
+  public clearState(): void {
+    try {
+      const key = `${this.STORAGE_KEY_PREFIX}${this.state.correlationId}`;
+      localStorage.removeItem(key);
+      logger.debug("Cleared workflow state from storage", {
+        correlationId: this.state.correlationId,
+      });
+    } catch (error) {
+      logger.error("Failed to clear workflow state", {
+        correlationId: this.state.correlationId,
+        metadata: { error },
+      });
+    }
+  }
+
+  /**
+   * Register event listener
+   */
+  public on<K extends keyof WorkflowEvents>(
+    event: K,
+    listener: EventListener<WorkflowEvents[K]>
+  ): void {
+    if (!this.eventListeners.has(event)) {
+      this.eventListeners.set(event, []);
+    }
+    this.eventListeners.get(event)!.push(listener);
+  }
+
+  /**
+   * Unregister event listener
+   */
+  public off<K extends keyof WorkflowEvents>(
+    event: K,
+    listener: EventListener<WorkflowEvents[K]>
+  ): void {
+    const listeners = this.eventListeners.get(event);
+    if (listeners) {
+      const index = listeners.indexOf(listener);
+      if (index !== -1) {
+        listeners.splice(index, 1);
+      }
+    }
+  }
+
+  /**
+   * Emit event to all registered listeners
+   */
+  private emit<K extends keyof WorkflowEvents>(
+    event: K,
+    data: WorkflowEvents[K]
+  ): void {
+    console.log("[WorkflowManager.emit] Emitting event", {
+      event,
+      data,
+      correlationId: this.state.correlationId,
+      hasListeners: this.eventListeners.has(event),
+      listenerCount: this.eventListeners.get(event)?.length || 0,
+    });
+
+    const listeners = this.eventListeners.get(event);
+    if (listeners) {
+      console.log("[WorkflowManager.emit] Calling registered listeners", {
+        count: listeners.length,
+      });
+      listeners.forEach((listener) => listener(data));
+    }
+
+    // Also emit as global DOM events for components that need them
+    // This allows components to react to workflow events even if they haven't
+    // attached listeners yet (timing issue with async workflow start)
+    if (typeof window !== "undefined") {
+      console.log("[WorkflowManager.emit] Dispatching DOM event", {
+        event,
+        hasWindow: true,
+      });
+      const domEvent = new CustomEvent(event, {
+        detail: {
+          workflowManager: this,
+          data,
+          correlationId: this.state.correlationId,
+        },
+      });
+      window.dispatchEvent(domEvent);
+      console.log("[WorkflowManager.emit] DOM event dispatched successfully", {
+        event,
+      });
+    } else {
+      console.warn(
+        "[WorkflowManager.emit] window is undefined, cannot dispatch DOM event"
+      );
+    }
+  }
+
+  /**
+   * Clear all event listeners
+   */
+  public clearListeners(): void {
+    this.eventListeners.clear();
+  }
+
+  /**
+   * Reset workflow to initial state
+   */
+  public reset(): void {
+    const { correlationId, claimId, oemName } = this.state;
+    this.state = this.createInitialState(correlationId, claimId, oemName);
+    this.clearState();
+    this.clearListeners();
+
+    logger.info("Workflow reset", { correlationId });
+  }
+}

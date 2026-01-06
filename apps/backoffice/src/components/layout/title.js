@@ -1,0 +1,20 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import MuiLink from "@mui/material/Link";
+import SvgIcon from "@mui/material/SvgIcon";
+import Typography from "@mui/material/Typography";
+import { useLink, useRefineOptions, useRouterContext, useRouterType, } from "@refinedev/core";
+export const ThemedTitleV2 = ({ collapsed, wrapperStyles, icon: iconFromProps, text: textFromProps, }) => {
+    const { title: { icon: defaultIcon, text: defaultText } = {} } = useRefineOptions();
+    const icon = typeof iconFromProps === "undefined" ? defaultIcon : iconFromProps;
+    const text = typeof textFromProps === "undefined" ? defaultText : textFromProps;
+    const routerType = useRouterType();
+    const Link = useLink();
+    const { Link: LegacyLink } = useRouterContext();
+    const ActiveLink = routerType === "legacy" ? LegacyLink : Link;
+    return (_jsxs(MuiLink, { to: "/", component: ActiveLink, underline: "none", sx: {
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            ...wrapperStyles,
+        }, children: [_jsx(SvgIcon, { height: "24px", width: "24px", color: "primary", children: icon }), !collapsed && (_jsx(Typography, { variant: "h6", fontWeight: 700, color: "text.primary", fontSize: "inherit", textOverflow: "ellipsis", overflow: "hidden", children: text }))] }));
+};

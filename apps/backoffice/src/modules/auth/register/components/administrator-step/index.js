@@ -1,0 +1,7 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import { styles } from "./styles";
+export const AdministratorStep = ({ register, errors, }) => {
+    return (_jsxs(Stack, { spacing: 2, children: [_jsx(TextField, { ...register("firstName"), id: "firstName", size: "medium", label: "First name", placeholder: "John", error: !!errors.firstName, helperText: errors.firstName?.message ?? "", name: "firstName", autoComplete: "given-name", fullWidth: true, required: true, sx: styles.textField }), _jsx(TextField, { ...register("lastName"), id: "lastName", size: "medium", label: "Last name", placeholder: "Doe", error: !!errors.lastName, helperText: errors.lastName?.message ?? "", name: "lastName", autoComplete: "family-name", fullWidth: true, required: true, sx: styles.textField }), _jsx(TextField, { ...register("email"), id: "email", size: "medium", label: "Email address", placeholder: "john.doe@company.com", error: !!errors.email, helperText: errors.email?.message ?? "", name: "email", autoComplete: "email", type: "email", fullWidth: true, required: true, sx: styles.textField }), _jsx(TextField, { ...register("phone"), id: "phone", size: "medium", label: "Phone number", placeholder: "+1234567890", error: !!errors.phone, helperText: errors.phone?.message ?? "", name: "phone", autoComplete: "tel", type: "tel", fullWidth: true, required: true, sx: styles.textField })] }));
+};

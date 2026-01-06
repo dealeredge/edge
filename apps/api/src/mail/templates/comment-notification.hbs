@@ -1,0 +1,75 @@
+<html>
+  <head>
+    <meta charset='utf-8' />
+    <title>New Comment on Claim</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .header {
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .content {
+        background-color: #f9f9f9;
+        padding: 20px;
+        border-radius: 5px;
+      }
+      .comment-box {
+        background-color: #ffffff;
+        border-left: 4px solid #007bff;
+        padding: 15px;
+        margin: 15px 0;
+        border-radius: 4px;
+      }
+      .claim-info {
+        background-color: #e9ecef;
+        padding: 10px;
+        border-radius: 4px;
+        margin: 15px 0;
+      }
+      .footer {
+        margin-top: 30px;
+        font-size: 0.9em;
+        color: #666;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class='header'>
+      <h1>New Comment Added</h1>
+    </div>
+
+    <div class='content'>
+      <p>Hello {{firstName}},</p>
+
+      <p>{{authorName}} has added a new comment to a claim in {{dealershipName}}.</p>
+
+      <div class='claim-info'>
+        <strong>Claim:</strong> {{claimR0Number}}
+      </div>
+
+      <div class='comment-box'>
+        <p><strong>Comment:</strong></p>
+        <p>{{commentContent}}</p>
+        <p><em>- {{authorName}}</em></p>
+      </div>
+
+      <p>You are receiving this notification because you are the administrator of {{dealershipName}}.</p>
+
+      <p>To view the full claim details and respond to this comment, please log into your DealerEdge dashboard.</p>
+    </div>
+
+    <div class='footer'>
+      <p>Best regards,<br />The DealerEdge Team</p>
+      <p>This is an automated message, please do not reply directly to this
+        email.</p>
+    </div>
+  </body>
+</html>

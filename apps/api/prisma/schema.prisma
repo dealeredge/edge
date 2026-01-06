@@ -1,0 +1,430 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClaimStatus {
+  REJECTION_RISK
+  READY_TO_SEND
+  IN_PROGRESS
+  REJECTED
+  APPROVED
+  PENDING
+}
+
+enum RejectionRiskLevel {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum DealershipStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  BLOCKED
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+  PENDING
+}
+
+enum NotificationType {
+  AUDIT_FLAG
+  STATUS_UPDATE
+  NEW_COMMENT
+  COMMENT_MENTION
+  MAINTENANCE
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  IN_APP
+}
+
+enum NotificationFrequency {
+  INSTANT
+  DAILY
+  WEEKLY
+}
+
+enum Language {
+  ENGLISH
+  FRENCH
+}
+
+enum RoleName {
+  DEALER_EDGE_SUPER_ADMIN
+  DEALER_EDGE_STAFF_USER
+  DEALERSHIP_OWNER
+  DEALERSHIP_STAFF_USER
+}
+
+enum MonthlyProcessedWarrantyClaims {
+  LESS_THAN_100
+  BETWEEN_100_AND_250
+  MORE_THAN_250
+}
+
+model Role {
+  id String @id @default(uuid()) @map("id")
+
+  description String @map("description") @db.VarChar(500)
+  createdBy   String @map("created_by")
+
+  name RoleName @unique @map("name")
+
+  permissions Json @default("[]") @map("permissions")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id String @id @default(uuid()) @map("id")
+
+  email       String  @unique @map("email") @db.VarChar(255)
+  password    String? @map("password")
+  firstName   String  @map("first_name") @db.VarChar(100)
+  lastName    String  @map("last_name") @db.VarChar(100)
+  phoneNumber String? @map("phone_number") @db.VarChar(20)
+  avatar      String? @map("avatar") @db.VarChar(500)
+  bio         String? @map("bio") @db.VarChar(500)
+  createdBy   String  @map("created_by")
+
+  status UserStatus @default(ACTIVE) @map("status")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  roleId       String      @map("role_id")
+  role         Role        @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  dealershipId String?     @map("dealership_id")
+  dealership   Dealership? @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+
+  settings       UserSettings?
+  notifications  Notification[]
+  claims         Claim[]
+  oemConnections OEMConnection[]
+  comments       Comment[]
+
+  @@index([dealershipId])
+  @@index([roleId])
+  @@index([status])
+  @@index([createdAt, id])
+  @@map("users")
+}
+
+model Claim {
+  id String @id @default(uuid()) @map("id")
+
+  r0Number        String  @map("r0_number") @db.VarChar(50)
+  r0Type          String  @map("r0_type") @db.VarChar(50)
+  vin             String  @map("vin") @db.VarChar(17)
+  model           String  @map("model") @db.VarChar(100)
+  year            String? @map("year") @db.VarChar(4)
+  rejectionReason String? @map("rejection_reason") @db.Text
+  createdBy       String  @map("created_by")
+
+  amount Float @map("amount")
+
+  status ClaimStatus @map("status")
+
+  repairOrder Json? @map("repair_order")
+  attachments Json  @default("[]") @map("attachments")
+
+  submittedAt DateTime? @map("submitted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  userId       String?    @map("user_id")
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  dealershipId String     @map("dealership_id")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+  oemId        String     @map("oem_id")
+  oem          OEM        @relation(fields: [oemId], references: [id], onDelete: Restrict)
+  dmsId        String?    @map("dms_id")
+  dms          DMS?       @relation(fields: [dmsId], references: [id], onDelete: SetNull)
+
+  notifications  Notification[]
+  comments       Comment[]
+  rejectionRisks ClaimRejectionRisk[]
+
+  @@index([dealershipId])
+  @@index([status])
+  @@index([oemId])
+  @@index([submittedAt])
+  @@index([updatedAt])
+  @@index([r0Number])
+  @@index([dealershipId, status])
+  @@index([dealershipId, submittedAt])
+  @@index([status, submittedAt])
+  @@index([createdAt, id])
+  @@map("claims")
+}
+
+model OEM {
+  id String @id @default(uuid()) @map("id")
+
+  name         String @map("name") @db.VarChar(255)
+  internalName String @unique @map("internal_name") @db.VarChar(100)
+  description  String @map("description") @db.Text
+  createdBy    String @map("created_by")
+
+  isIntegrated Boolean @default(false) @map("is_integrated")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  claims      Claim[]
+  dealerships DealershipOEM[]
+  connections OEMConnection[]
+  portal      OEMPortal?
+
+  @@index([isIntegrated])
+  @@index([createdAt])
+  @@map("oems")
+}
+
+model OEMPortal {
+  id String @id @default(uuid()) @map("id")
+
+  name         String @map("name") @db.VarChar(255)
+  internalName String @unique @map("internal_name") @db.VarChar(100)
+  description  String @map("description") @db.Text
+  baseUrl      String @map("base_url") @db.VarChar(500)
+  authUrl      String @map("auth_url") @db.VarChar(500)
+  claimsUrl    String @map("claims_url") @db.VarChar(500)
+  createdBy    String @map("created_by")
+
+  isVPNRequired Boolean @default(false) @map("is_vpn_required")
+  isOTPRequired Boolean @default(false) @map("is_otp_required")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  oemId String @unique @map("oem_id")
+  oem   OEM    @relation(fields: [oemId], references: [id], onDelete: Cascade)
+
+  @@map("oem_portals")
+}
+
+model DMS {
+  id String @id @default(uuid()) @map("id")
+
+  name         String  @unique @map("name") @db.VarChar(255)
+  internalName String  @unique @map("internal_name") @db.VarChar(100)
+  description  String? @map("description") @db.Text
+  createdBy    String  @map("created_by")
+
+  isIntegrated Boolean @default(false) @map("is_integrated")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  dealerships DealershipDMS[]
+  claims      Claim[]
+
+  @@index([isIntegrated])
+  @@index([createdAt])
+  @@map("dms")
+}
+
+model Dealership {
+  id String @id @default(uuid()) @map("id")
+
+  externalId String? @unique @map("external_id") @db.VarChar(100)
+  name       String  @map("name") @db.VarChar(255)
+  location   String  @map("location") @db.VarChar(255)
+  createdBy  String  @map("created_by")
+
+  status                         DealershipStatus                @default(PENDING_APPROVAL) @map("status")
+  monthlyProcessedWarrantyClaims MonthlyProcessedWarrantyClaims? @map("monthly_processed_warranty_claims")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users          User[]
+  claims         Claim[]
+  oems           DealershipOEM[]
+  oemConnections OEMConnection[]
+  supportedDMS   DealershipDMS[]
+
+  @@index([status])
+  @@index([status, externalId])
+  @@index([createdAt])
+  @@map("dealerships")
+}
+
+model DealershipOEM {
+  id String @id @default(uuid()) @map("id")
+
+  createdBy String @map("created_by")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  dealershipId String     @map("dealership_id")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id])
+  oemId        String     @map("oem_id")
+  oem          OEM        @relation(fields: [oemId], references: [id])
+
+  @@unique([dealershipId, oemId])
+  @@map("dealership_oems")
+}
+
+model OEMConnection {
+  id String @id @default(uuid()) @map("id")
+
+  username  String @map("username") @db.VarChar(255)
+  password  String @map("password") @db.VarChar(255)
+  createdBy String @map("created_by")
+
+  metadata Json? @default("[]") @map("metadata")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  userId       String     @map("user_id")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oemId        String     @map("oem_id")
+  oem          OEM        @relation(fields: [oemId], references: [id], onDelete: Restrict)
+  dealershipId String     @map("dealership_id")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: Restrict)
+
+  @@index([dealershipId])
+  @@index([oemId])
+  @@index([userId])
+  @@map("oem_connections")
+}
+
+model Notification {
+  id String @id @default(uuid()) @map("id")
+
+  title       String @map("title") @db.VarChar(255)
+  description String @map("description") @db.Text
+  createdBy   String @map("created_by")
+
+  isRead Boolean @default(false) @map("is_read")
+
+  type NotificationType @map("type")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  userId  String  @map("user_id")
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  claimId String? @map("claim_id")
+  claim   Claim?  @relation(fields: [claimId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model UserSettings {
+  id String @id @default(uuid()) @map("id")
+
+  createdBy String @map("created_by")
+
+  isSmsNotificationsEnabled   Boolean @default(false) @map("is_sms_notifications_enabled")
+  isEmailNotificationsEnabled Boolean @default(true) @map("is_email_notifications_enabled")
+  isInAppNotificationsEnabled Boolean @default(true) @map("is_in_app_notifications_enabled")
+
+  notificationFrequency NotificationFrequency @default(INSTANT) @map("notification_frequency")
+  language              Language              @default(ENGLISH) @map("language")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  userId String @unique @map("user_id")
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("user_settings")
+}
+
+model Comment {
+  id String @id @default(uuid()) @map("id")
+
+  content   String @map("content") @db.Text
+  createdBy String @map("created_by")
+
+  replyCount Int @default(0) @map("reply_count")
+
+  mentions Json @default("[]") @map("mentions")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  userId   String   @map("user_id")
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  claimId  String   @map("claim_id")
+  claim    Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  parentId String?  @map("parent_id")
+  parent   Comment? @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([claimId, createdAt])
+  @@index([parentId])
+  @@index([claimId, parentId, createdAt])
+  @@index([userId])
+  @@map("comments")
+}
+
+model DealershipDMS {
+  id String @id @default(uuid()) @map("id")
+
+  createdBy String @map("created_by")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  dealershipId   String     @map("dealership_id")
+  dealership     Dealership @relation(fields: [dealershipId], references: [id])
+  supportedDMSId String     @map("supported_dms_id")
+  supportedDMS   DMS        @relation(fields: [supportedDMSId], references: [id])
+
+  @@unique([dealershipId, supportedDMSId])
+  @@map("dealership_dms")
+}
+
+model ClaimRejectionRisk {
+  id String @id @default(uuid()) @map("id")
+
+  motive      String  @map("motive") @db.VarChar(255)
+  description String? @map("description") @db.Text
+  resolvedBy  String? @map("resolved_by")
+
+  isResolved Boolean @default(false) @map("is_resolved")
+
+  riskLevel RejectionRiskLevel @map("risk_level")
+
+  detectedAt DateTime  @default(now()) @map("detected_at")
+  resolvedAt DateTime? @map("resolved_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  claimId String @map("claim_id")
+  claim   Claim  @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+  @@index([isResolved])
+  @@index([claimId, isResolved])
+  @@index([detectedAt])
+  @@index([riskLevel])
+  @@map("claim_rejection_risks")
+}

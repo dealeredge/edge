@@ -1,0 +1,44 @@
+version: "3.8"
+name: "dealeredge-api"
+services:
+  db:
+    image: "postgres:11"
+    container_name: dealeredge-db
+    restart: "always"
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_DB: "dealeredge"
+      POSTGRES_USER: "dev"
+      POSTGRES_PASSWORD: "dev"
+
+  cache:
+    image: "redis:6"
+    container_name: dealeredge-redis
+    ports:
+      - "6382:6379"
+
+  smtp:
+    image: "rnwood/smtp4dev:latest"
+    container_name: dealeredge-smtp
+    ports:
+      - "8026:80"
+      - "2525:25"
+    restart: "always"
+
+  minio:
+    image: "minio/minio:latest"
+    container_name: dealeredge-minio
+    ports:
+      - "9002:9000"
+      - "9003:9001"
+    environment:
+      MINIO_ROOT_USER: "minioadmin"
+      MINIO_ROOT_PASSWORD: "minioadmin"
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    restart: "always"
+
+volumes:
+  minio_data:
