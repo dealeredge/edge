@@ -104,10 +104,10 @@ graph TB
 doctl compute space create dealeredge-files-testing --region nyc3
 
 # 2. Deploy API (includes PostgreSQL + Valkey)
-doctl apps create --spec .do/testing/api.yaml
+doctl apps create --spec deploy/testing/api.yaml
 
 # 3. Deploy Frontend
-doctl apps create --spec .do/testing/backoffice.yaml
+doctl apps create --spec deploy/testing/backoffice.yaml
 
 # 4. Configure DNS (add CNAME records)
 # app.testing.dealeredge.io -> <frontend-app>.ondigitalocean.app
@@ -124,10 +124,10 @@ doctl apps create --spec .do/testing/backoffice.yaml
 doctl compute space create dealeredge-files-production --region nyc3
 
 # 2. Deploy API
-doctl apps create --spec .do/production/api.yaml
+doctl apps create --spec deploy/production/api.yaml
 
 # 3. Deploy Frontend
-doctl apps create --spec .do/production/backoffice.yaml
+doctl apps create --spec deploy/production/backoffice.yaml
 
 # 4. Configure DNS
 # app.dealeredge.io -> <frontend-app>.ondigitalocean.app
@@ -213,7 +213,7 @@ doctl apps get <app-id>
 doctl apps logs <app-id>
 
 # Update app from spec
-doctl apps update <app-id> --spec .do/<env>/<spec>.yaml
+doctl apps update <app-id> --spec deploy/<env>/<spec>.yaml
 
 # Run console command (for migrations)
 doctl apps console <app-id>
@@ -225,7 +225,7 @@ doctl apps spec get <app-id> > exported-spec.yaml
 ## File Structure
 
 ```
-.do/
+deploy/
 ├── README.md                 # This file
 ├── production/
 │   ├── api.yaml              # API production spec
