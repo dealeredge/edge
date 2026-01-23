@@ -6,32 +6,40 @@ Digital Ocean App Platform deployment configuration for DealerEdge.
 
 ```mermaid
 graph TB
+    subgraph "GitHub"
+        GH[BlackBoxVision/dealeredge-claims-management]
+    end
+
     subgraph "Production Environment"
-        subgraph "Frontend App"
-            FP[Static Site<br/>app.dealeredge.io]
+        direction TB
+
+        subgraph "Apps"
+            FP[Frontend<br/>app.dealeredge.io]
+            AP[API<br/>api.dealeredge.io]
         end
 
-        subgraph "API App"
-            AP[Web Service<br/>api.dealeredge.io]
+        subgraph "Managed Services"
             PGP[(PostgreSQL 18)]
             VKP[(Valkey 8)]
         end
 
-        SPP[DO Spaces<br/>dealeredge-files-production]
+        SPP[(Spaces + CDN<br/>storage.dealeredge.io)]
     end
 
     subgraph "Testing Environment"
-        subgraph "Frontend App Test"
-            FT[Static Site<br/>app.testing.dealeredge.io]
+        direction TB
+
+        subgraph "Apps "
+            FT[Frontend<br/>app.testing.dealeredge.io]
+            AT[API<br/>api.testing.dealeredge.io]
         end
 
-        subgraph "API App Test"
-            AT[Web Service<br/>api.testing.dealeredge.io]
+        subgraph "Managed Services "
             PGT[(PostgreSQL 18)]
             VKT[(Valkey 8)]
         end
 
-        SPT[DO Spaces<br/>dealeredge-files-testing]
+        SPT[(Spaces + CDN<br/>storage.testing.dealeredge.io)]
     end
 
     subgraph "External Services"
@@ -39,24 +47,29 @@ graph TB
         MR[Motive Retail API]
     end
 
-    FP -->|API Calls| AP
-    AP --> PGP
-    AP --> VKP
-    AP --> SPP
-    AP --> SMTP
-    AP --> MR
-
-    FT -->|API Calls| AT
-    AT --> PGT
-    AT --> VKT
-    AT --> SPT
-    AT --> SMTP
-    AT --> MR
-
-    GH[GitHub Repository] -->|main branch| FP
+    %% GitHub deployments
+    GH -->|main branch| FP
     GH -->|main branch| AP
     GH -->|testing branch| FT
     GH -->|testing branch| AT
+
+    %% Production connections
+    FP -->|REST API| AP
+    AP --> PGP
+    AP --> VKP
+    AP --> SPP
+
+    %% Testing connections
+    FT -->|REST API| AT
+    AT --> PGT
+    AT --> VKT
+    AT --> SPT
+
+    %% External services
+    AP --> SMTP
+    AP --> MR
+    AT --> SMTP
+    AT --> MR
 ```
 
 ## Components
@@ -71,10 +84,10 @@ graph TB
 
 ## Environments
 
-| Environment | Branch | Frontend Domain | API Domain |
-|-------------|--------|-----------------|------------|
-| Production | `main` | `app.dealeredge.io` | `api.dealeredge.io` |
-| Testing | `testing` | `app.testing.dealeredge.io` | `api.testing.dealeredge.io` |
+| Environment | Branch | Frontend Domain | API Domain | Storage Domain |
+|-------------|--------|-----------------|------------|----------------|
+| Production | `main` | `app.dealeredge.io` | `api.dealeredge.io` | `storage.dealeredge.io` |
+| Testing | `testing` | `app.testing.dealeredge.io` | `api.testing.dealeredge.io` | `storage.testing.dealeredge.io` |
 
 ## Setup Guide
 
@@ -152,8 +165,40 @@ Add CNAME records in your DNS provider for `dealeredge.io`:
 | `api` | CNAME | `dealeredge-api-production.ondigitalocean.app` |
 | `app.testing` | CNAME | `dealeredge-frontend-testing.ondigitalocean.app` |
 | `api.testing` | CNAME | `dealeredge-api-testing.ondigitalocean.app` |
+| `storage` | CNAME | `dealeredge-files-production.nyc3.cdn.digitaloceanspaces.com` |
+| `storage.testing` | CNAME | `dealeredge-files-testing.nyc3.cdn.digitaloceanspaces.com` |
 
 > **Note**: After deployment, DO will provide the exact CNAME target. SSL certificates are auto-provisioned.
+
+## Spaces CDN Configuration
+
+Enable CDN and custom subdomain for each Spaces bucket:
+
+### Via DO Console
+
+1. Go to **Spaces** > Select bucket
+2. Click **Settings** > **CDN**
+3. Enable **CDN**
+4. Add custom subdomain (e.g., `storage.dealeredge.io`)
+5. DO will provide the CNAME target for DNS configuration
+
+### Configuration
+
+| Environment | Bucket | CDN Endpoint | Custom Domain |
+|-------------|--------|--------------|---------------|
+| Production | `dealeredge-files-production` | `dealeredge-files-production.nyc3.cdn.digitaloceanspaces.com` | `storage.dealeredge.io` |
+| Testing | `dealeredge-files-testing` | `dealeredge-files-testing.nyc3.cdn.digitaloceanspaces.com` | `storage.testing.dealeredge.io` |
+
+### API Environment Variables
+
+When using CDN with custom domain, update the S3 endpoint:
+
+| Environment | `S3_ENDPOINT` Value |
+|-------------|---------------------|
+| Production | `https://storage.dealeredge.io` |
+| Testing | `https://storage.testing.dealeredge.io` |
+
+> **Benefits**: CDN provides edge caching, faster global delivery, and cleaner URLs for file access.
 
 ## Useful Commands
 
