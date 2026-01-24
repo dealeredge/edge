@@ -1,96 +1,81 @@
-spec:
-  name: dealeredge-api-testing
-  region: nyc
-  services:
-    - name: api
-      github:
-        repo: BlackBoxVision/dealeredge-claims-management
-        branch: testing
-        deploy_on_push: true
-      source_dir: /
-      build_command: npm ci && npm run build -w @dealeredge/api
-      run_command: npm run start:prod -w @dealeredge/api
-      environment_slug: node-js
-      instance_count: 1
-      instance_size_slug: basic-xxs
-      http_port: 3000
-      health_check:
-        http_path: /
-      envs:
-        - key: NODE_ENV
-          value: production
-        - key: PORT
-          value: "3000"
-        - key: DATABASE_URL
-          scope: RUN_TIME
-          value: ${db.DATABASE_URL}
-        - key: REDIS_HOST
-          scope: RUN_TIME
-          value: ${valkey.HOSTNAME}
-        - key: REDIS_PORT
-          scope: RUN_TIME
-          value: ${valkey.PORT}
-        - key: REDIS_PASSWORD
-          scope: RUN_TIME
-          value: ${valkey.PASSWORD}
-        - key: REDIS_USERNAME
-          scope: RUN_TIME
-          value: ${valkey.USERNAME}
-        - key: JWT_SECRET
-          scope: RUN_TIME
-          type: SECRET
-        - key: JWT_EXPIRES_IN
-          value: "24h"
-        - key: FRONTEND_URL
-          scope: RUN_TIME
-        - key: S3_ENDPOINT
-          scope: RUN_TIME
-        - key: S3_ACCESS_KEY_ID
-          scope: RUN_TIME
-          type: SECRET
-        - key: S3_SECRET_ACCESS_KEY
-          scope: RUN_TIME
-          type: SECRET
-        - key: S3_BUCKET_NAME
-          scope: RUN_TIME
-        - key: S3_REGION
-          value: "nyc3"
-        - key: S3_FORCE_PATH_STYLE
-          value: "false"
-        - key: MAX_FILE_SIZE
-          value: "5242880"
-        - key: ALLOWED_IMAGE_TYPES
-          value: "image/jpeg,image/jpg,image/png,image/gif,image/webp"
-        - key: SMTP_HOST
-          scope: RUN_TIME
-        - key: SMTP_PORT
-          scope: RUN_TIME
-        - key: SMTP_USERNAME
-          scope: RUN_TIME
-        - key: SMTP_PASSWORD
-          scope: RUN_TIME
-          type: SECRET
-        - key: SMTP_FROM
-          scope: RUN_TIME
-        - key: MOTIVE_RETAIL_APP_ID
-          scope: RUN_TIME
-          type: SECRET
-        - key: MOTIVE_RETAIL_SECRET_KEY
-          scope: RUN_TIME
-          type: SECRET
-        - key: MOTIVE_RETAIL_ENVIRONMENT
-          value: staging
-  domains:
-    - domain: api.testing.dealeredge.io
-      type: PRIMARY
-  databases:
-    - name: db
-      engine: PG
-      version: "18"
-      size: db-s-1vcpu-1gb
-      num_nodes: 1
-    - name: valkey
-      engine: VALKEY
-      version: "8"
-      size: db-s-1vcpu-1gb
-      num_nodes: 1
+name: dealeredge-api-testing
+region: nyc
+services:
+  - name: api
+    github:
+      repo: BlackBoxVision/dealeredge-claims-management
+      branch: testing
+      deploy_on_push: true
+    source_dir: /
+    build_command: npm ci && npm run build -w @dealeredge/api
+    run_command: npm run start:prod -w @dealeredge/api
+    environment_slug: node-js
+    instance_count: 1
+    instance_size_slug: basic-xxs
+    http_port: 3000
+    health_check:
+      http_path: /
+    envs:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+      - key: REDIS_HOST
+        scope: RUN_TIME
+      - key: REDIS_PORT
+        scope: RUN_TIME
+      - key: REDIS_PASSWORD
+        scope: RUN_TIME
+        type: SECRET
+      - key: REDIS_USERNAME
+        scope: RUN_TIME
+      - key: JWT_SECRET
+        scope: RUN_TIME
+        type: SECRET
+      - key: JWT_EXPIRES_IN
+        value: "24h"
+      - key: FRONTEND_URL
+        scope: RUN_TIME
+      - key: S3_ENDPOINT
+        scope: RUN_TIME
+      - key: S3_ACCESS_KEY_ID
+        scope: RUN_TIME
+        type: SECRET
+      - key: S3_SECRET_ACCESS_KEY
+        scope: RUN_TIME
+        type: SECRET
+      - key: S3_BUCKET_NAME
+        scope: RUN_TIME
+      - key: S3_REGION
+        value: "nyc3"
+      - key: S3_FORCE_PATH_STYLE
+        value: "false"
+      - key: MAX_FILE_SIZE
+        value: "5242880"
+      - key: ALLOWED_IMAGE_TYPES
+        value: "image/jpeg,image/jpg,image/png,image/gif,image/webp"
+      - key: SMTP_HOST
+        scope: RUN_TIME
+      - key: SMTP_PORT
+        scope: RUN_TIME
+      - key: SMTP_USERNAME
+        scope: RUN_TIME
+      - key: SMTP_PASSWORD
+        scope: RUN_TIME
+        type: SECRET
+      - key: SMTP_FROM
+        scope: RUN_TIME
+      - key: MOTIVE_RETAIL_APP_ID
+        scope: RUN_TIME
+        type: SECRET
+      - key: MOTIVE_RETAIL_SECRET_KEY
+        scope: RUN_TIME
+        type: SECRET
+      - key: MOTIVE_RETAIL_ENVIRONMENT
+        value: staging
+domains:
+  - domain: api.testing.dealeredge.io
+    type: PRIMARY

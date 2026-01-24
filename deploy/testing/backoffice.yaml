@@ -1,93 +1,89 @@
-spec:
-  name: dealeredge-frontend-testing
-  region: nyc
-  static_sites:
-    - name: frontend
-      github:
-        repo: BlackBoxVision/dealeredge-claims-management
-        branch: testing
-        deploy_on_push: true
-      source_dir: /
-      build_command: npm ci && npm run build -w @dealeredge/backoffice
-      output_dir: apps/backoffice/dist
-      environment_slug: node-js
-      envs:
-        # API Configuration
-        - key: VITE_API_URL
-          scope: BUILD_TIME
-          value: "https://api.testing.dealeredge.io"
-        - key: VITE_API_VERSION
-          scope: BUILD_TIME
-          value: "v1"
-        # Browser Extension Configuration
-        - key: VITE_EXTENSION_ID
-          scope: BUILD_TIME
-          value: "dealeredge-claim-assistant"
-        - key: VITE_EXTENSION_NAME
-          scope: BUILD_TIME
-          value: "DealerEdge Claim Assistant"
-        - key: VITE_EXTENSION_VERSION
-          scope: BUILD_TIME
-          value: "1.0.0"
-        - key: VITE_EXTENSION_CHROME_STORE_URL
-          scope: BUILD_TIME
-          value: "https://chrome.google.com/webstore/detail/dealeredge-extension/extension-id"
-        - key: VITE_EXTENSION_FIREFOX_STORE_URL
-          scope: BUILD_TIME
-          value: "https://addons.mozilla.org/en-US/firefox/addon/dealeredge-extension/"
-        - key: VITE_EXTENSION_EDGE_STORE_URL
-          scope: BUILD_TIME
-          value: "https://microsoftedge.microsoft.com/addons/detail/dealeredge-extension/extension-id"
-        - key: VITE_EXTENSION_PING_TIMEOUT
-          scope: BUILD_TIME
-          value: "2000"
-        - key: VITE_EXTENSION_CLAIM_TIMEOUT
-          scope: BUILD_TIME
-          value: "15000"
-        # OEM Portal URLs
-        - key: VITE_OEM_CHRYSLER_PORTAL_URL
-          scope: BUILD_TIME
-          value: "https://dealerconnect.chrysler.com"
-        - key: VITE_OEM_CHRYSLER_LOGIN_URL
-          scope: BUILD_TIME
-          value: "https://dealerconnect.chrysler.com/portal/Controller/Portal"
-        - key: VITE_OEM_FORD_PORTAL_URL
-          scope: BUILD_TIME
-          value: "https://www.fordcrm.com"
-        - key: VITE_OEM_FORD_LOGIN_URL
-          scope: BUILD_TIME
-          value: "https://www.fordcrm.com/login"
-        - key: VITE_OEM_CHEVROLET_PORTAL_URL
-          scope: BUILD_TIME
-          value: "https://dealerworld.gm.com"
-        - key: VITE_OEM_CHEVROLET_LOGIN_URL
-          scope: BUILD_TIME
-          value: "https://dealerworld.gm.com/login"
-        - key: VITE_OEM_KIA_PORTAL_URL
-          scope: BUILD_TIME
-          value: "https://www.kiadealer.com"
-        - key: VITE_OEM_KIA_LOGIN_URL
-          scope: BUILD_TIME
-          value: "https://www.kiadealer.com/login"
-        - key: VITE_OEM_HYUNDAI_PORTAL_URL
-          scope: BUILD_TIME
-          value: "https://www.hyundaidealer.com"
-        - key: VITE_OEM_HYUNDAI_LOGIN_URL
-          scope: BUILD_TIME
-          value: "https://www.hyundaidealer.com/login"
-        - key: VITE_OEM_MERCEDES_PORTAL_URL
-          scope: BUILD_TIME
-          value: "https://dealer.mercedes-benz.com"
-        - key: VITE_OEM_MERCEDES_LOGIN_URL
-          scope: BUILD_TIME
-          value: "https://dealer.mercedes-benz.com/login"
-        - key: VITE_OEM_BMW_PORTAL_URL
-          scope: BUILD_TIME
-          value: "https://dealer.bmw.com"
-        - key: VITE_OEM_BMW_LOGIN_URL
-          scope: BUILD_TIME
-          value: "https://dealer.bmw.com/login"
-      catchall_document: index.html
-  domains:
-    - domain: app.testing.dealeredge.io
-      type: PRIMARY
+name: dealeredge-frontend-testing
+region: nyc
+static_sites:
+  - name: frontend
+    github:
+      repo: BlackBoxVision/dealeredge-claims-management
+      branch: testing
+      deploy_on_push: true
+    source_dir: /
+    build_command: npm ci && npm run build -w @dealeredge/backoffice
+    output_dir: apps/backoffice/dist
+    environment_slug: node-js
+    envs:
+      - key: VITE_API_URL
+        scope: BUILD_TIME
+        value: "https://api.testing.dealeredge.io"
+      - key: VITE_API_VERSION
+        scope: BUILD_TIME
+        value: "v1"
+      - key: VITE_EXTENSION_ID
+        scope: BUILD_TIME
+        value: "dealeredge-claim-assistant"
+      - key: VITE_EXTENSION_NAME
+        scope: BUILD_TIME
+        value: "DealerEdge Claim Assistant"
+      - key: VITE_EXTENSION_VERSION
+        scope: BUILD_TIME
+        value: "1.0.0"
+      - key: VITE_EXTENSION_CHROME_STORE_URL
+        scope: BUILD_TIME
+        value: "https://chrome.google.com/webstore/detail/dealeredge-extension/extension-id"
+      - key: VITE_EXTENSION_FIREFOX_STORE_URL
+        scope: BUILD_TIME
+        value: "https://addons.mozilla.org/en-US/firefox/addon/dealeredge-extension/"
+      - key: VITE_EXTENSION_EDGE_STORE_URL
+        scope: BUILD_TIME
+        value: "https://microsoftedge.microsoft.com/addons/detail/dealeredge-extension/extension-id"
+      - key: VITE_EXTENSION_PING_TIMEOUT
+        scope: BUILD_TIME
+        value: "2000"
+      - key: VITE_EXTENSION_CLAIM_TIMEOUT
+        scope: BUILD_TIME
+        value: "15000"
+      - key: VITE_OEM_CHRYSLER_PORTAL_URL
+        scope: BUILD_TIME
+        value: "https://dealerconnect.chrysler.com"
+      - key: VITE_OEM_CHRYSLER_LOGIN_URL
+        scope: BUILD_TIME
+        value: "https://dealerconnect.chrysler.com/portal/Controller/Portal"
+      - key: VITE_OEM_FORD_PORTAL_URL
+        scope: BUILD_TIME
+        value: "https://www.fordcrm.com"
+      - key: VITE_OEM_FORD_LOGIN_URL
+        scope: BUILD_TIME
+        value: "https://www.fordcrm.com/login"
+      - key: VITE_OEM_CHEVROLET_PORTAL_URL
+        scope: BUILD_TIME
+        value: "https://dealerworld.gm.com"
+      - key: VITE_OEM_CHEVROLET_LOGIN_URL
+        scope: BUILD_TIME
+        value: "https://dealerworld.gm.com/login"
+      - key: VITE_OEM_KIA_PORTAL_URL
+        scope: BUILD_TIME
+        value: "https://www.kiadealer.com"
+      - key: VITE_OEM_KIA_LOGIN_URL
+        scope: BUILD_TIME
+        value: "https://www.kiadealer.com/login"
+      - key: VITE_OEM_HYUNDAI_PORTAL_URL
+        scope: BUILD_TIME
+        value: "https://www.hyundaidealer.com"
+      - key: VITE_OEM_HYUNDAI_LOGIN_URL
+        scope: BUILD_TIME
+        value: "https://www.hyundaidealer.com/login"
+      - key: VITE_OEM_MERCEDES_PORTAL_URL
+        scope: BUILD_TIME
+        value: "https://dealer.mercedes-benz.com"
+      - key: VITE_OEM_MERCEDES_LOGIN_URL
+        scope: BUILD_TIME
+        value: "https://dealer.mercedes-benz.com/login"
+      - key: VITE_OEM_BMW_PORTAL_URL
+        scope: BUILD_TIME
+        value: "https://dealer.bmw.com"
+      - key: VITE_OEM_BMW_LOGIN_URL
+        scope: BUILD_TIME
+        value: "https://dealer.bmw.com/login"
+    catchall_document: index.html
+domains:
+  - domain: app.testing.dealeredge.io
+    type: PRIMARY

@@ -19,7 +19,7 @@ graph TB
         end
 
         subgraph "Managed Services"
-            PGP[(PostgreSQL 18)]
+            PGP[(PostgreSQL 17)]
             VKP[(Valkey 8)]
         end
 
@@ -35,7 +35,7 @@ graph TB
         end
 
         subgraph "Managed Services "
-            PGT[(PostgreSQL 18)]
+            PGT[(PostgreSQL 17)]
             VKT[(Valkey 8)]
         end
 
@@ -97,24 +97,51 @@ graph TB
 2. Authenticate: `doctl auth init`
 3. Create Spaces API key in DO Console
 
+### DO Projects
+
+Resources are organized into two DO Projects:
+
+| Project | Resources |
+|---------|-----------|
+| **Testing** | Testing apps, databases, and spaces |
+| **Production** | Production apps, databases, and spaces |
+
+After creating resources, assign them to the correct project:
+
+```bash
+# List projects to get IDs
+doctl projects list
+
+# Assign resources to production project
+doctl projects resources assign <production-project-id> \
+  --resource=do:app:<app-id> \
+  --resource=do:dbaas:<db-id>
+```
+
 ### Deploy Testing Environment
 
 ```bash
 # 1. Create Spaces bucket
 doctl compute space create dealeredge-files-testing --region nyc3
 
-# 2. Deploy API (includes PostgreSQL + Valkey)
+# 2. Create PostgreSQL database
+doctl databases create dealeredge-db-testing --engine pg --version 17 --size db-s-1vcpu-1gb --region nyc3 --num-nodes 1
+
+# 3. Create Valkey database
+doctl databases create dealeredge-valkey-testing --engine valkey --version 8 --size db-s-1vcpu-1gb --region nyc3 --num-nodes 1
+
+# 4. Deploy API
 doctl apps create --spec deploy/testing/api.yaml
 
-# 3. Deploy Frontend
+# 5. Deploy Frontend
 doctl apps create --spec deploy/testing/backoffice.yaml
 
-# 4. Configure DNS (add CNAME records)
+# 6. Configure DNS (add CNAME records)
 # app.testing.dealeredge.io -> <frontend-app>.ondigitalocean.app
 # api.testing.dealeredge.io -> <api-app>.ondigitalocean.app
 
-# 5. Set secrets in DO Console
-# 6. Run migrations via DO Console
+# 7. Set secrets in DO Console (including database connection details)
+# 8. Run migrations via DO Console
 ```
 
 ### Deploy Production Environment
@@ -123,18 +150,24 @@ doctl apps create --spec deploy/testing/backoffice.yaml
 # 1. Create Spaces bucket
 doctl compute space create dealeredge-files-production --region nyc3
 
-# 2. Deploy API
+# 2. Create PostgreSQL database
+doctl databases create dealeredge-db-production --engine pg --version 17 --size db-s-1vcpu-1gb --region nyc3 --num-nodes 1
+
+# 3. Create Valkey database
+doctl databases create dealeredge-valkey-production --engine valkey --version 8 --size db-s-1vcpu-1gb --region nyc3 --num-nodes 1
+
+# 4. Deploy API
 doctl apps create --spec deploy/production/api.yaml
 
-# 3. Deploy Frontend
+# 5. Deploy Frontend
 doctl apps create --spec deploy/production/backoffice.yaml
 
-# 4. Configure DNS
+# 6. Configure DNS
 # app.dealeredge.io -> <frontend-app>.ondigitalocean.app
 # api.dealeredge.io -> <api-app>.ondigitalocean.app
 
-# 5. Set secrets in DO Console
-# 6. Run migrations via DO Console
+# 7. Set secrets in DO Console (including database connection details)
+# 8. Run migrations via DO Console
 ```
 
 ## Required Secrets
@@ -143,7 +176,12 @@ Set these in DO Console after deployment:
 
 | Secret | Description |
 |--------|-------------|
+| `DATABASE_URL` | PostgreSQL connection string (from managed database) |
 | `JWT_SECRET` | Auth token signing key (generate with `openssl rand -hex 32`) |
+| `REDIS_HOST` | Valkey host (from managed database) |
+| `REDIS_PORT` | Valkey port (from managed database) |
+| `REDIS_USERNAME` | Valkey username (from managed database) |
+| `REDIS_PASSWORD` | Valkey password (from managed database) |
 | `S3_ACCESS_KEY_ID` | Spaces access key |
 | `S3_SECRET_ACCESS_KEY` | Spaces secret key |
 | `S3_ENDPOINT` | `https://nyc3.digitaloceanspaces.com` |
@@ -154,6 +192,8 @@ Set these in DO Console after deployment:
 | `SMTP_HOST` | Email server host |
 | `SMTP_PORT` | Email server port |
 | `SMTP_FROM` | Sender email address |
+
+> **Note**: Get database connection details from DO Console > Databases > Select database > Connection Details
 
 ## DNS Configuration
 
