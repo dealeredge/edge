@@ -1,10 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { WorkflowEventEmitter } from './base';
 import { WorkflowStage, ExternalEventType, StageEvent, WorkflowEvent } from '../types';
 
 describe('WorkflowEventEmitter', () => {
   let emitter: WorkflowEventEmitter;
-  let sender: ReturnType<typeof vi.fn>;
+  let sender: Mock<(event: StageEvent | WorkflowEvent) => void>;
   const correlationId = 'test-corr-123';
 
   beforeEach(() => {
@@ -169,7 +169,7 @@ describe('WorkflowEventEmitter', () => {
     it('includes message and inputVisible', () => {
       emitter.otpRequired('Check your phone for the code', true);
 
-      const event = sender.mock.calls[0][0];
+      const event = sender.mock.calls[0][0] as unknown as { payload: { message: string; inputVisible: boolean } };
       expect(event.payload.message).toBe('Check your phone for the code');
       expect(event.payload.inputVisible).toBe(true);
     });
@@ -177,7 +177,7 @@ describe('WorkflowEventEmitter', () => {
     it('handles inputVisible false', () => {
       emitter.otpRequired('OTP sent', false);
 
-      const event = sender.mock.calls[0][0];
+      const event = sender.mock.calls[0][0] as unknown as { payload: { inputVisible: boolean } };
       expect(event.payload.inputVisible).toBe(false);
     });
   });

@@ -3,6 +3,37 @@
  * Handles Chrome storage operations for extension settings and data
  */
 
+// Storage key for user consent
+const USER_CONSENT_KEY = 'dealeredge_user_consent_accepted';
+
+/**
+ * Check if user has accepted the consent agreement
+ * @returns True if consent has been accepted
+ */
+export async function hasUserConsent(): Promise<boolean> {
+  try {
+    const result = await browser.storage.local.get(USER_CONSENT_KEY);
+    return result[USER_CONSENT_KEY] === true;
+  } catch (error) {
+    console.error('Failed to check user consent:', error);
+    return false;
+  }
+}
+
+/**
+ * Set user consent status
+ * @param accepted Whether the user has accepted the consent
+ */
+export async function setUserConsent(accepted: boolean): Promise<void> {
+  try {
+    await browser.storage.local.set({ [USER_CONSENT_KEY]: accepted });
+    console.log('User consent status updated:', accepted);
+  } catch (error) {
+    console.error('Failed to set user consent:', error);
+    throw error;
+  }
+}
+
 export interface OemSettings {
   name: string;
   enabled: boolean;
@@ -45,7 +76,7 @@ export class ExtensionStorage {
   };
 
   private readonly DEFAULT_SETTINGS: ExtensionSettings = {
-    version: '1.0.0',
+    version: '0.0.1',
     enabled: true,
     debugMode: false,
     retryAttempts: 3,
@@ -74,7 +105,7 @@ export class ExtensionStorage {
   async getSettings(): Promise<ExtensionSettings> {
     try {
       const result = await browser.storage.local.get(this.STORAGE_KEYS.SETTINGS);
-      return result[this.STORAGE_KEYS.SETTINGS] || this.DEFAULT_SETTINGS;
+      return (result[this.STORAGE_KEYS.SETTINGS] as ExtensionSettings | undefined) || this.DEFAULT_SETTINGS;
     } catch (error) {
       console.error('Failed to get settings:', error);
       return this.DEFAULT_SETTINGS;
@@ -149,7 +180,7 @@ export class ExtensionStorage {
   async logClaimSubmission(log: ClaimSubmissionLog): Promise<void> {
     try {
       const result = await browser.storage.local.get(this.STORAGE_KEYS.CLAIM_LOGS);
-      const logs: ClaimSubmissionLog[] = result[this.STORAGE_KEYS.CLAIM_LOGS] || [];
+      const logs: ClaimSubmissionLog[] = (result[this.STORAGE_KEYS.CLAIM_LOGS] as ClaimSubmissionLog[] | undefined) || [];
       
       // Add new log entry
       logs.push(log);
@@ -171,7 +202,7 @@ export class ExtensionStorage {
   async getClaimLogs(limit: number = 50): Promise<ClaimSubmissionLog[]> {
     try {
       const result = await browser.storage.local.get(this.STORAGE_KEYS.CLAIM_LOGS);
-      const logs: ClaimSubmissionLog[] = result[this.STORAGE_KEYS.CLAIM_LOGS] || [];
+      const logs: ClaimSubmissionLog[] = (result[this.STORAGE_KEYS.CLAIM_LOGS] as ClaimSubmissionLog[] | undefined) || [];
       
       // Return most recent logs first
       return logs
@@ -189,7 +220,7 @@ export class ExtensionStorage {
   async clearOldLogs(daysToKeep: number = 30): Promise<number> {
     try {
       const result = await browser.storage.local.get(this.STORAGE_KEYS.CLAIM_LOGS);
-      const logs: ClaimSubmissionLog[] = result[this.STORAGE_KEYS.CLAIM_LOGS] || [];
+      const logs: ClaimSubmissionLog[] = (result[this.STORAGE_KEYS.CLAIM_LOGS] as ClaimSubmissionLog[] | undefined) || [];
       
       const cutoffDate = new Date();
       cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);

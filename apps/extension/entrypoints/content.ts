@@ -102,13 +102,14 @@ function createWorkflowEventEmitterForWidget(correlationId: string): WorkflowEve
 
 export default defineContentScript({
   matches: [
-    "*://*.google.com/*",
+    // Stellantis DealerConnect portal
     "*://dealerconnect.chrysler.com/*",
     "*://*.dealerconnect.chrysler.com/*",
-    "http://localhost:*/*",
-    "https://localhost:*/*",
+    // DealerEdge app domains
     "*://*.dealeredge.io/*",
     "*://app.dealeredge.io/*",
+    // Note: Localhost patterns are added dynamically via wxt.config.ts in development mode only
+    // This prevents Chrome Web Store rejection for invalid localhost URLs in production builds
   ],
   main() {
     console.log(
@@ -301,7 +302,7 @@ export default defineContentScript({
                 "[Content Script] Forwarding TAB_CLOSED to frontend:",
                 tabClosedMessage
               );
-              window.postMessage(tabClosedMessage, "*");
+              window.postMessage(tabClosedMessage, window.location.origin);
               console.log("[Content Script] TAB_CLOSED forwarded via port");
             }
           });
@@ -398,7 +399,7 @@ export default defineContentScript({
                   type: ExternalEventType.TAB_CLOSED,
                   ...tabClosedData,
                 },
-                "*"
+                window.location.origin
               );
               console.log("[Content Script] Forwarded TAB_CLOSED from storage");
 
@@ -462,7 +463,7 @@ export default defineContentScript({
                 `%c📣 [Content Script] Forwarding event to frontend: ${message.payload?.type}`,
                 "color: #f59e0b; font-weight: bold"
               );
-              window.postMessage(message.payload, "*");
+              window.postMessage(message.payload, window.location.origin);
               response = { success: true };
               break;
 
@@ -524,7 +525,7 @@ export default defineContentScript({
                     type: frontendMessageType,
                     ...message.data,
                   },
-                  "*"
+                  window.location.origin
                 );
               }
               response = { success: true };
@@ -821,7 +822,7 @@ export default defineContentScript({
               success: true,
               adapter: currentAdapter?.name,
             },
-            "*"
+            window.location.origin
           );
         }
 
@@ -850,7 +851,7 @@ export default defineContentScript({
                 tabClosed: backgroundResponse.tabClosed || false,
                 error: backgroundResponse.error,
               },
-              "*"
+              window.location.origin
             );
 
             console.log(
@@ -871,7 +872,7 @@ export default defineContentScript({
                     ? error.message
                     : "Cancel request failed",
               },
-              "*"
+              window.location.origin
             );
           }
         }
@@ -946,7 +947,7 @@ export default defineContentScript({
                     ...backgroundResponse.result,
                     error: backgroundResponse.error,
                   },
-                  "*"
+                  window.location.origin
                 );
               } catch (error) {
                 console.error(
@@ -964,7 +965,7 @@ export default defineContentScript({
                         ? error.message
                         : "Background script communication failed",
                   },
-                  "*"
+                  window.location.origin
                 );
               }
 
@@ -982,7 +983,7 @@ export default defineContentScript({
                 success: false,
                 error: "SEND_CLAIM not supported on OEM portal - use EXECUTE_WORKFLOW instead",
               },
-              "*"
+              window.location.origin
             );
           } catch (error) {
             console.error("Extension claim submission error:", error);
@@ -994,7 +995,7 @@ export default defineContentScript({
                 success: false,
                 error: error instanceof Error ? error.message : "Unknown error",
               },
-              "*"
+              window.location.origin
             );
           }
         }

@@ -122,4 +122,14 @@ export class FindAllClaimsDto extends PaginationDto {
   @IsNumber()
   @Min(0)
   public amount?: number;
+
+  @ApiProperty({
+    description: 'Include archived claims in results (admin only)',
+    required: false,
+    default: false,
+  })
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  @IsOptional()
+  public includeArchived?: boolean;
 }

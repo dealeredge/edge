@@ -199,6 +199,11 @@ export class ClaimsService {
       where.r0Number = { contains: filters.r0Number, mode: 'insensitive' };
     }
 
+    // Filter out archived claims unless includeArchived is true AND user is admin
+    if (!filters.includeArchived || !isAdmin) {
+      where.isArchived = false;
+    }
+
     // First, let's check if there are any dealerships for this organization
     const dealerships = await this.prisma.dealership.findMany({
       where: {
@@ -1836,6 +1841,136 @@ export class ClaimsService {
     });
 
     this.logger.debug(`Claim ${id} rejected successfully by user: ${user.id}`);
+
+    return updatedClaim;
+  }
+
+  /**
+   * Archive a claim
+   * Only super admin and staff users can archive claims
+   */
+  public async archiveClaim(id: string, user: CurrentUserData): Promise<Claim> {
+    this.logger.debug(`Archiving claim ${id} by user: ${user.id}`);
+
+    // Check user permissions
+    const allowedRoles = [
+      RoleName.DEALER_EDGE_SUPER_ADMIN,
+      RoleName.DEALER_EDGE_STAFF_USER,
+    ];
+
+    if (!allowedRoles.includes(user.role.name as any)) {
+      throw new ForbiddenException('You do not have permission to archive claims');
+    }
+
+    // First, find the claim to ensure it exists
+    const existingClaim = await this.findOne(id, user);
+
+    if (!existingClaim) {
+      throw new NotFoundException(`Claim with ID ${id} not found`);
+    }
+
+    // Check if claim is already archived
+    if (existingClaim.isArchived) {
+      throw new BadRequestException('Claim is already archived');
+    }
+
+    // Update the claim to archived
+    const updatedClaim = await this.prisma.claim.update({
+      where: { id },
+      data: {
+        isArchived: true,
+        archivedAt: new Date(),
+        archivedById: user.id,
+        updatedAt: new Date(),
+      },
+      include: {
+        user: true,
+        dealership: true,
+        oem: true,
+        archivedBy: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        rejectionRisks: {
+          orderBy: {
+            detectedAt: 'desc',
+          },
+        },
+      },
+    });
+
+    this.logger.debug(`Claim ${id} archived successfully by user: ${user.id}`);
+
+    return updatedClaim;
+  }
+
+  /**
+   * Unarchive a claim
+   * Only super admin and staff users can unarchive claims
+   */
+  public async unarchiveClaim(id: string, user: CurrentUserData): Promise<Claim> {
+    this.logger.debug(`Unarchiving claim ${id} by user: ${user.id}`);
+
+    // Check user permissions
+    const allowedRoles = [
+      RoleName.DEALER_EDGE_SUPER_ADMIN,
+      RoleName.DEALER_EDGE_STAFF_USER,
+    ];
+
+    if (!allowedRoles.includes(user.role.name as any)) {
+      throw new ForbiddenException('You do not have permission to unarchive claims');
+    }
+
+    // First, find the claim to ensure it exists (need to include archived claims)
+    const existingClaim = await this.prisma.claim.findUnique({
+      where: { id },
+      include: {
+        user: true,
+        dealership: true,
+        oem: true,
+        rejectionRisks: {
+          orderBy: {
+            detectedAt: 'desc',
+          },
+        },
+      },
+    });
+
+    if (!existingClaim) {
+      throw new NotFoundException(`Claim with ID ${id} not found`);
+    }
+
+    // Check if claim is not archived
+    if (!existingClaim.isArchived) {
+      throw new BadRequestException('Claim is not archived');
+    }
+
+    // Update the claim to unarchive
+    const updatedClaim = await this.prisma.claim.update({
+      where: { id },
+      data: {
+        isArchived: false,
+        archivedAt: null,
+        archivedById: null,
+        updatedAt: new Date(),
+      },
+      include: {
+        user: true,
+        dealership: true,
+        oem: true,
+        rejectionRisks: {
+          orderBy: {
+            detectedAt: 'desc',
+          },
+        },
+      },
+    });
+
+    this.logger.debug(`Claim ${id} unarchived successfully by user: ${user.id}`);
 
     return updatedClaim;
   }

@@ -282,7 +282,7 @@ export class ClaimsProcessor {
   }
 
   /**
-   * Filter repair orders to only include warranty job types
+   * Filter repair orders to only include warranty job types with completed status
    */
   private filterWarrantyRepairOrders(
     repairOrders: RepairOrder[],
@@ -300,16 +300,20 @@ export class ClaimsProcessor {
         return false;
       }
 
-      // Check if any job has warranty type
-      const hasWarrantyJob = validJobs.some((job) => job.jobType === 'Warranty');
+      // Check if any job has warranty type AND completed status
+      const hasCompletedWarrantyJob = validJobs.some(
+        (job) =>
+          job.jobType?.trim().toLowerCase() === 'warranty' &&
+          job.jobStatusCode?.trim().toLowerCase() === 'completed',
+      );
 
-      if (hasWarrantyJob) {
+      if (hasCompletedWarrantyJob) {
         this.logger.debug(
-          `✅ Repair order ${ro.repairOrderNumber} has warranty job(s)`,
+          `✅ Repair order ${ro.repairOrderNumber} has completed warranty job(s)`,
         );
       }
 
-      return hasWarrantyJob;
+      return hasCompletedWarrantyJob;
     });
   }
 
@@ -538,32 +542,84 @@ export class ClaimsProcessor {
   }
 
   /**
-   * Calculate total amount from repair order
+   * Calculate total amount from repair order warranty jobs only.
+   * Warranty claims are submitted to the OEM to get reimbursed for parts and labor
+   * spent fixing a customer's vehicle under warranty. The claim amount must reflect
+   * the actual costs from warranty jobs only (not customer pay jobs).
    */
   private calculateTotalAmount(repairOrder: RepairOrder): number {
     let total = 0;
 
-    // Add job pricing
-    if (repairOrder.job) {
-      // Filter out null/undefined jobs first
-      const validJobs = repairOrder.job.filter((job) => job != null);
+    if (!repairOrder.job) {
+      return total;
+    }
 
-      for (const job of validJobs) {
-        if (job.pricing) {
-          for (const pricing of job.pricing) {
-            if (pricing.priceCode === 'TotalPrice') {
-              total += pricing.chargeAmount;
+    // Filter to warranty jobs only
+    const warrantyJobs = repairOrder.job.filter(
+      (job) =>
+        job != null && job.jobType?.trim().toLowerCase() === 'warranty',
+    );
+
+    for (const job of warrantyJobs) {
+      // 1. Sum parts costs from warranty jobs
+      if (job.serviceParts) {
+        for (const part of job.serviceParts) {
+          if (part.pricing && part.itemQuantity) {
+            // Use ListPrice for OEM warranty claims (standard price)
+            // Fallback to UnitCost if ListPrice not available
+            // Note: ListPrice exists in actual API data but may not be in type definition
+            const listPrice = part.pricing.find(
+              (p) => (p.priceCode as string) === 'ListPrice',
+            );
+            const unitCost = part.pricing.find(
+              (p) => p.priceCode === 'UnitCost',
+            );
+            const pricePerUnit =
+              listPrice?.chargeAmount ?? unitCost?.chargeAmount ?? 0;
+            total += pricePerUnit * part.itemQuantity;
+          }
+        }
+      }
+
+      // 2. Sum labor costs from warranty jobs
+      if (job.serviceLabor) {
+        for (const labor of job.serviceLabor) {
+          if (labor.pricing) {
+            // Use TotalPrice if available, otherwise calculate from rate * hours
+            const totalPrice = labor.pricing.find(
+              (p) => p.priceCode === 'TotalPrice',
+            );
+            const laborPrice = labor.pricing.find(
+              (p) => p.priceCode === 'Labor',
+            );
+
+            if (totalPrice) {
+              total += totalPrice.chargeAmount;
+            } else if (laborPrice) {
+              total += laborPrice.chargeAmount;
+            } else if (labor.laborRateAmount && labor.laborActualHoursNumeric) {
+              // Calculate from rate * actual hours
+              total += labor.laborRateAmount * labor.laborActualHoursNumeric;
             }
           }
         }
       }
-    }
 
-    // Add main repair order pricing
-    if (repairOrder.price) {
-      for (const price of repairOrder.price) {
-        if (price.priceCode === 'TotalPrice') {
-          total += price.chargeAmount;
+      // 3. Sum sublet costs within warranty jobs
+      if (job.serviceLabor) {
+        for (const labor of job.serviceLabor) {
+          if (labor.sublet) {
+            for (const sublet of labor.sublet) {
+              if (sublet.pricing) {
+                const totalPrice = sublet.pricing.find(
+                  (p) => p.priceCode === 'TotalPrice',
+                );
+                if (totalPrice) {
+                  total += totalPrice.chargeAmount;
+                }
+              }
+            }
+          }
         }
       }
     }

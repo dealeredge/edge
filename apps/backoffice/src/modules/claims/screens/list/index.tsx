@@ -14,6 +14,8 @@ import {
   AttachFile as AttachFileIcon,
   ThumbUp as ApproveIcon,
   ThumbDown as RejectIcon,
+  Archive as ArchiveIcon,
+  Unarchive as UnarchiveIcon,
 } from "@mui/icons-material";
 import {
   Box,
@@ -31,6 +33,8 @@ import {
   MenuItem,
   Autocomplete,
   LinearProgress,
+  FormControlLabel,
+  Checkbox,
 } from "@mui/material";
 import Avatar from "@mui/material/Avatar";
 import Tooltip from "@mui/material/Tooltip";
@@ -46,6 +50,7 @@ import { useDataGrid } from "@refinedev/mui";
 
 import { ClaimStatusChip } from "@/components/claim-status-chip";
 import { ClaimApproveDialog } from "@/components/dialogs/claim-approve-dialog";
+import { ClaimArchiveDialog } from "@/components/dialogs/claim-archive-dialog";
 import { ClaimAttachmentsDialog } from "@/components/dialogs/claim-attachments-dialog";
 import { ClaimRejectDialog } from "@/components/dialogs/claim-reject-dialog";
 import { ClaimSubmitDialog } from "@/components/dialogs/claim-submit-dialog";
@@ -74,6 +79,7 @@ import {
   isDealershipUser,
   isSuperAdmin,
   isStaffAdmin,
+  canArchiveClaims,
 } from "@/utils/role-utils";
 import { getStatusLabel, getStatusLabelsForRole } from "@/utils/status-utils";
 
@@ -122,6 +128,10 @@ export const ClaimsList = () => {
   const [claimToReject, setClaimToReject] = useState<any>(null);
   const [isApprovingClaim, setIsApprovingClaim] = useState<string | null>(null);
   const [isRejectingClaim, setIsRejectingClaim] = useState<string | null>(null);
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [claimToArchive, setClaimToArchive] = useState<any>(null);
+  const [isArchivingClaim, setIsArchivingClaim] = useState<string | null>(null);
+  const [includeArchivedClaims, setIncludeArchivedClaims] = useState(false);
   const { data: identity } = useGetIdentity<UserIdentity>();
 
   // --- Mutation hooks (must be defined before useEffect) ---
@@ -134,6 +144,7 @@ export const ClaimsList = () => {
   const { mutate: fetchDealerships } = useCustomMutation();
   const { mutate: approveClaim } = useCustomMutation();
   const { mutate: rejectClaim } = useCustomMutation();
+  const { mutate: archiveClaim } = useCustomMutation();
 
   // Job polling for claims processing
   const {
@@ -319,14 +330,15 @@ export const ClaimsList = () => {
   const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setSearchValue(value);
-    updateFilters(value, statusFilter, oemFilter, dealershipFilter);
+    updateFilters(value, statusFilter, oemFilter, dealershipFilter, includeArchivedClaims);
   };
 
   const updateFilters = (
     search: string,
     status: string,
     oem: string,
-    dealership: string
+    dealership: string,
+    includeArchived: boolean = false
   ) => {
     const filters: any[] = [];
 
@@ -362,22 +374,36 @@ export const ClaimsList = () => {
       });
     }
 
+    if (includeArchived && canArchiveClaims(identity?.role)) {
+      filters.push({
+        field: "includeArchived",
+        operator: "eq",
+        value: true,
+      });
+    }
+
     setFilters(filters);
   };
 
   const handleStatusFilterChange = (value: string) => {
     setStatusFilter(value);
-    updateFilters(searchValue, value, oemFilter, dealershipFilter);
+    updateFilters(searchValue, value, oemFilter, dealershipFilter, includeArchivedClaims);
   };
 
   const handleOEMFilterChange = (value: string) => {
     setOemFilter(value);
-    updateFilters(searchValue, statusFilter, value, dealershipFilter);
+    updateFilters(searchValue, statusFilter, value, dealershipFilter, includeArchivedClaims);
   };
 
   const handleDealershipFilterChange = (value: string) => {
     setDealershipFilter(value);
-    updateFilters(searchValue, statusFilter, oemFilter, value);
+    updateFilters(searchValue, statusFilter, oemFilter, value, includeArchivedClaims);
+  };
+
+  const handleIncludeArchivedChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const checked = event.target.checked;
+    setIncludeArchivedClaims(checked);
+    updateFilters(searchValue, statusFilter, oemFilter, dealershipFilter, checked);
   };
 
   const clearFilters = () => {
@@ -385,6 +411,7 @@ export const ClaimsList = () => {
     setStatusFilter("");
     setOemFilter("");
     setDealershipFilter("");
+    setIncludeArchivedClaims(false);
     setFilters([]);
   };
 
@@ -821,6 +848,70 @@ export const ClaimsList = () => {
     setRejectDialogOpen(false);
     setClaimToReject(null);
   };
+
+  // Archive claim handlers
+  const handleArchiveClick = (event: React.MouseEvent, row: any) => {
+    event.stopPropagation();
+    const target = event.currentTarget as HTMLElement;
+    target.blur();
+
+    setClaimToArchive(row);
+    setArchiveDialogOpen(true);
+  };
+
+  const handleConfirmArchive = async () => {
+    if (!claimToArchive) return;
+
+    setIsArchivingClaim(claimToArchive.id);
+    const isUnarchive = claimToArchive.isArchived;
+
+    try {
+      archiveClaim(
+        {
+          url: `/claims/${claimToArchive.id}/${isUnarchive ? "unarchive" : "archive"}`,
+          method: "patch",
+          values: {},
+        },
+        {
+          onSuccess: () => {
+            openNotification?.({
+              type: "success",
+              message: `Claim ${isUnarchive ? "unarchived" : "archived"} successfully`,
+              description: isUnarchive
+                ? "The claim is now visible in the default claims list."
+                : "The claim has been archived and hidden from the default list.",
+            });
+            tableQuery.refetch();
+            setArchiveDialogOpen(false);
+            setClaimToArchive(null);
+            setIsArchivingClaim(null);
+          },
+          onError: (error: any) => {
+            openNotification?.({
+              type: "error",
+              message: `Failed to ${isUnarchive ? "unarchive" : "archive"} claim`,
+              description:
+                error?.message || "Please try again or contact support.",
+            });
+            setArchiveDialogOpen(false);
+            setClaimToArchive(null);
+            setIsArchivingClaim(null);
+          },
+        }
+      );
+    } catch (error) {
+      console.error("Error in handleConfirmArchive:", error);
+      setArchiveDialogOpen(false);
+      setClaimToArchive(null);
+      setIsArchivingClaim(null);
+    }
+  };
+
+  const handleCancelArchive = () => {
+    setArchiveDialogOpen(false);
+    setClaimToArchive(null);
+  };
+
   const sendClaimViaExtension = async (claimData: any) => {
     console.log("[ClaimsList] Starting claim submission via extension", {
       claimId: claimData.id,
@@ -1381,7 +1472,8 @@ export const ClaimsList = () => {
 
               {/* Send button - only show if claim status allows send */}
               {params.row.status !== "IN_PROGRESS" &&
-                !getSendButtonDisabled(params.row) && (
+                !getSendButtonDisabled(params.row) &&
+                !params.row.isArchived && (
                   <IconButton
                     size="small"
                     onClick={(event) => handleSendClick(event, params.row)}
@@ -1402,6 +1494,42 @@ export const ClaimsList = () => {
                     </Tooltip>
                   </IconButton>
                 )}
+
+              {/* Archive/Unarchive button - only for admin users */}
+              {canArchiveClaims(identity?.role) && (
+                <IconButton
+                  size="small"
+                  onClick={(event) => handleArchiveClick(event, params.row)}
+                  disabled={isArchivingClaim === params.row.id}
+                  sx={{
+                    color: STATUS_COLORS.ARCHIVED.main,
+                    "&:hover": {
+                      color: STATUS_COLORS.ARCHIVED.dark,
+                    },
+                  }}
+                >
+                  <Tooltip
+                    title={
+                      isArchivingClaim === params.row.id
+                        ? params.row.isArchived
+                          ? "Unarchiving..."
+                          : "Archiving..."
+                        : params.row.isArchived
+                        ? "Unarchive claim"
+                        : "Archive claim"
+                    }
+                    arrow
+                  >
+                    {isArchivingClaim === params.row.id ? (
+                      <CircularProgress size={16} />
+                    ) : params.row.isArchived ? (
+                      <UnarchiveIcon fontSize="small" />
+                    ) : (
+                      <ArchiveIcon fontSize="small" />
+                    )}
+                  </Tooltip>
+                </IconButton>
+              )}
             </Stack>
           )}
         </Box>
@@ -1413,7 +1541,7 @@ export const ClaimsList = () => {
   const hasData = (tableQuery.data?.data?.length || 0) > 0;
   const hasSearchFilter = searchValue.trim().length > 0;
   const hasAnyFilter =
-    hasSearchFilter || statusFilter || oemFilter || dealershipFilter;
+    hasSearchFilter || statusFilter || oemFilter || dealershipFilter || includeArchivedClaims;
 
   return (
     <>
@@ -1780,6 +1908,41 @@ export const ClaimsList = () => {
             </Grid>
           )}
 
+          {/* Include Archived Checkbox (Admin Only) */}
+          {canArchiveClaims(identity?.role) && (
+            <Grid
+              item
+              xs={12}
+              sm={6}
+              md="auto"
+              sx={{
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={includeArchivedClaims}
+                    onChange={handleIncludeArchivedChange}
+                    size="small"
+                  />
+                }
+                label={
+                  <Typography variant="body2" color="text.secondary">
+                    Include archived
+                  </Typography>
+                }
+                sx={{
+                  ml: 0,
+                  "& .MuiFormControlLabel-label": {
+                    ml: 0.5,
+                  },
+                }}
+              />
+            </Grid>
+          )}
+
           {/* Sync All Claims Button (Super Admin Only) */}
           {isSuperAdmin(identity?.role) && (
             <Grid
@@ -1875,7 +2038,19 @@ export const ClaimsList = () => {
         <DataGrid
           {...dataGridProps}
           columns={columns}
-          sx={{ ...styles.dataGrid, cursor: "pointer" }}
+          sx={{
+            ...styles.dataGrid,
+            cursor: "pointer",
+            "& .MuiDataGrid-row.archived-row": {
+              backgroundColor: STATUS_COLORS.ARCHIVED.bg,
+              "&:hover": {
+                backgroundColor: "#e5e7eb",
+              },
+            },
+          }}
+          getRowClassName={(params) =>
+            params.row.isArchived ? "archived-row" : ""
+          }
           disableColumnMenu
           disableRowSelectionOnClick
           autoHeight
@@ -1982,6 +2157,26 @@ export const ClaimsList = () => {
                 year: claimToReject.year,
                 oemName: claimToReject.oem?.name,
                 amount: claimToReject.amount,
+              }
+            : undefined
+        }
+      />
+
+      <ClaimArchiveDialog
+        open={archiveDialogOpen}
+        onClose={handleCancelArchive}
+        onConfirm={handleConfirmArchive}
+        isSubmitting={isArchivingClaim === claimToArchive?.id}
+        isUnarchive={claimToArchive?.isArchived}
+        claimData={
+          claimToArchive
+            ? {
+                r0Number: claimToArchive.r0Number,
+                vin: claimToArchive.vin,
+                model: claimToArchive.model,
+                year: claimToArchive.year,
+                oemName: claimToArchive.oem?.name,
+                amount: claimToArchive.amount,
               }
             : undefined
         }

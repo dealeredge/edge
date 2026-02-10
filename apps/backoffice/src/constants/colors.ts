@@ -28,6 +28,11 @@ export const STATUS_COLORS = {
     main: "#dc2626", // Red
     bg: "#fee2e2", // Light red background
   },
+  ARCHIVED: {
+    main: "#9ca3af", // Grey-400
+    bg: "#f3f4f6", // Grey-100
+    dark: "#6b7280", // Grey-500
+  },
 } as const;
 
 /**

@@ -5,6 +5,7 @@ import { WorkflowEventEmitter } from '../src/adapters/base';
 import { logger } from '../src/utils/logger';
 import { WorkflowStage, ExternalEventType, InternalEventType, ClaimData, OemCredentials } from '../src/types';
 import { TIMEOUTS } from '../src/config/constants';
+import { SecureCredentialStore } from '../src/utils/credentials';
 
 export default defineBackground(() => {
   console.log('DealerEdge Extension Background Script Initialized', { id: browser.runtime.id });
@@ -45,8 +46,16 @@ export default defineBackground(() => {
     }
   }
 
-  // In-memory credential store (session-only, cleared on browser restart)
-  const credentialStore = new Map<string, { username: string; password: string }>();
+  // Secure encrypted credential store (session-only, cleared on browser restart)
+  // Uses AES-256-GCM encryption for all stored credentials
+  const credentialStore = new SecureCredentialStore();
+
+  // Initialize the secure credential store
+  credentialStore.init().then(() => {
+    console.log('Secure credential store initialized with encryption');
+  }).catch((error) => {
+    console.error('Failed to initialize secure credential store:', error);
+  });
 
   // Enhanced submission tracking interface
   interface ActiveSubmission {
@@ -131,8 +140,8 @@ export default defineBackground(() => {
   // Buffer events until content script is ready
   const pendingEvents = new Map<number, Array<{ eventType: string; data: any }>>();
 
-  // Clear credentials on service worker activation (browser restart)
-  console.log('Credential store initialized (session-only, will be cleared on browser restart)');
+  // Credentials are encrypted and session-only (cleared on browser restart)
+  console.log('Secure credential store ready (encrypted, session-only)');
 
   // Handle port connections
   browser.runtime.onConnect.addListener((port) => {
@@ -531,18 +540,18 @@ export default defineBackground(() => {
         throw new Error(`No adapter found for OEM: ${oemName}`);
       }
 
-      // Store credentials if provided (session-only)
+      // Store credentials if provided (session-only, encrypted)
       if (claimData?.oemConnection?.credentials) {
         const credentials = claimData.oemConnection.credentials;
         if (credentials.username && credentials.password) {
-          credentialStore.set(oemName, {
+          await credentialStore.set(oemName, {
             username: credentials.username,
             password: credentials.password
           });
           logger.logAdapterOperation('DETECT', {
             correlationId,
             result: 'success',
-            metadata: { step: 'Credentials stored', oemName }
+            metadata: { step: 'Credentials stored (encrypted)', oemName }
           });
         }
       }
@@ -659,7 +668,7 @@ export default defineBackground(() => {
 
       if (!sessionCheck.isLoggedIn) {
         // Attempt automatic login if credentials are available
-        const storedCredentials = credentialStore.get(oemName);
+        const storedCredentials = await credentialStore.get(oemName);
 
         if (storedCredentials) {
           console.log(`User not logged in, attempting automatic login for ${oemName}...`);
@@ -813,7 +822,8 @@ export default defineBackground(() => {
 
       // Send claim data to the content script for full workflow execution
       // This calls adapter.execute() which runs: LOGIN → OTP → DEALER_SELECTION → FILL_CLAIM_FORM → AWAIT_USER_SUBMIT
-      const credentials: OemCredentials = credentialStore.get(oemName) || claimData?.oemConnection?.credentials || { username: '', password: '' };
+      const storedCreds = await credentialStore.get(oemName);
+      const credentials: OemCredentials = storedCreds || claimData?.oemConnection?.credentials || { username: '', password: '' };
 
       const result = await browser.tabs.sendMessage(targetTab.id!, {
         type: 'EXECUTE_WORKFLOW',
@@ -1058,7 +1068,7 @@ export default defineBackground(() => {
       
       console.log(`Creating popup window with dimensions: ${popupWidth}x${popupHeight} at position (${left}, ${top})`);
 
-      const window = await browser.windows.create({
+      const newWindow = await browser.windows.create({
         url: portalUrl,
         type: 'normal',  // Changed from 'popup' to prevent window closing on focus change
         focused: true,
@@ -1068,16 +1078,20 @@ export default defineBackground(() => {
         top: top,
         state: 'normal'
       });
-      
-      console.log('Popup window created:', { windowId: window.id, tabCount: window.tabs?.length });
-      
+
+      if (!newWindow) {
+        throw new Error('Failed to create popup window');
+      }
+
+      console.log('Popup window created:', { windowId: newWindow.id, tabCount: newWindow.tabs?.length });
+
       // Return the active tab from the new popup window
-      if (window.tabs && window.tabs.length > 0) {
-        const tab = window.tabs[0];
+      if (newWindow.tabs && newWindow.tabs.length > 0) {
+        const tab = newWindow.tabs[0];
         console.log(`Popup tab created: ${tab.id} with URL: ${tab.url}`);
         return tab;
       }
-      
+
       throw new Error('Failed to create popup window with tab');
     } catch (error) {
       console.error('Error creating popup window:', error);

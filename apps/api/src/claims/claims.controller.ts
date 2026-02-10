@@ -781,6 +781,100 @@ export class ClaimsController {
     return resolvedRisk;
   }
 
+  @Patch(':id/archive')
+  @Roles(RoleName.DEALER_EDGE_SUPER_ADMIN, RoleName.DEALER_EDGE_STAFF_USER)
+  @RequirePermission('claims:update')
+  @ApiOperation({
+    summary: 'Archive a claim',
+    description: 'Archives a claim to hide it from the default list view. Only available to DealerEdge super admin and staff users.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The unique identifier of the claim to archive',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'The claim has been successfully archived.',
+    type: ClaimResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Claim with the specified ID was not found.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Claim is already archived.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User is not authenticated.',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'User does not have required permissions.',
+  })
+  public async archiveClaim(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<Claim> {
+    this.logger.debug(`Archiving claim ${id} by user: ${user.id}`);
+
+    const claim = await this.claimsService.archiveClaim(id, user);
+
+    this.logger.debug(`Claim ${id} archived by user: ${user.id}`);
+
+    return claim;
+  }
+
+  @Patch(':id/unarchive')
+  @Roles(RoleName.DEALER_EDGE_SUPER_ADMIN, RoleName.DEALER_EDGE_STAFF_USER)
+  @RequirePermission('claims:update')
+  @ApiOperation({
+    summary: 'Unarchive a claim',
+    description: 'Unarchives a previously archived claim to make it visible in the default list view. Only available to DealerEdge super admin and staff users.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The unique identifier of the claim to unarchive',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'The claim has been successfully unarchived.',
+    type: ClaimResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Claim with the specified ID was not found.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Claim is not archived.',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User is not authenticated.',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'User does not have required permissions.',
+  })
+  public async unarchiveClaim(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<Claim> {
+    this.logger.debug(`Unarchiving claim ${id} by user: ${user.id}`);
+
+    const claim = await this.claimsService.unarchiveClaim(id, user);
+
+    this.logger.debug(`Claim ${id} unarchived by user: ${user.id}`);
+
+    return claim;
+  }
+
   @Patch(':id/rejection-risks/resolve-all')
   @Roles(
     RoleName.DEALER_EDGE_SUPER_ADMIN,

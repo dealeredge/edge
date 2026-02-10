@@ -119,6 +119,7 @@ model User {
   claims         Claim[]
   oemConnections OEMConnection[]
   comments       Comment[]
+  archivedClaims Claim[]         @relation("ArchivedClaims")
 
   @@index([dealershipId])
   @@index([roleId])
@@ -162,6 +163,12 @@ model Claim {
   comments       Comment[]
   rejectionRisks ClaimRejectionRisk[]
 
+  // Archive fields
+  isArchived   Boolean   @default(false) @map("is_archived")
+  archivedAt   DateTime? @map("archived_at")
+  archivedById String?   @map("archived_by_id")
+  archivedBy   User?     @relation("ArchivedClaims", fields: [archivedById], references: [id], onDelete: SetNull)
+
   @@index([dealershipId])
   @@index([status])
   @@index([oemId])
@@ -172,6 +179,8 @@ model Claim {
   @@index([dealershipId, submittedAt])
   @@index([status, submittedAt])
   @@index([createdAt, id])
+  @@index([isArchived])
+  @@index([dealershipId, isArchived])
   @@map("claims")
 }
 

@@ -7,7 +7,7 @@ services:
       branch: testing
       deploy_on_push: true
     source_dir: /
-    build_command: npm ci && npm run build -w @dealeredge/api
+    build_command: npm ci && npm run prisma:generate -w @dealeredge/api && npm run build -w @dealeredge/api
     run_command: npm run start:prod -w @dealeredge/api
     environment_slug: node-js
     instance_count: 1
@@ -16,6 +16,10 @@ services:
     health_check:
       http_path: /
     envs:
+      - key: NPM_CONFIG_IGNORE_SCRIPTS
+        value: "true"
+      - key: NPM_CONFIG_PRODUCTION
+        value: "false"
       - key: NODE_ENV
         value: production
       - key: PORT

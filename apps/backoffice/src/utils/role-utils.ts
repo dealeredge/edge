@@ -71,6 +71,13 @@ export const canSeeFooterItems = (role?: string): boolean => {
 };
 
 /**
+ * Check if the user can archive/unarchive claims
+ */
+export const canArchiveClaims = (role?: string): boolean => {
+  return isAdmin(role);
+};
+
+/**
  * Check if the user can see the app version
  */
 export const canSeeAppVersion = (role?: string): boolean => {

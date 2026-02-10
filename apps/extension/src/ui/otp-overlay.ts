@@ -208,10 +208,10 @@ export class OtpOverlay {
     // Inject styles
     this.injectStyles();
 
-    // Create overlay element
+    // Create overlay element using secure DOM construction
     this.overlayElement = document.createElement('div');
     this.overlayElement.id = 'dealeredge-otp-overlay';
-    this.overlayElement.innerHTML = this.generateHTML();
+    this.buildOverlayDOM(this.overlayElement);
 
     // Append to body
     document.body.appendChild(this.overlayElement);
@@ -252,24 +252,34 @@ export class OtpOverlay {
 
   /**
    * Update the status message
+   * Uses secure DOM construction to prevent XSS
    */
   public updateStatus(status: 'waiting' | 'detected', message?: string): void {
     const statusElement = document.getElementById('dealeredge-otp-status');
     if (!statusElement) return;
 
+    // Clear existing content safely
+    statusElement.textContent = '';
+
+    // Create icon span
+    const iconSpan = document.createElement('span');
+    iconSpan.style.fontSize = '18px';
+
+    // Create text span
+    const textSpan = document.createElement('span');
+
     if (status === 'detected') {
       statusElement.className = '';
-      statusElement.innerHTML = `
-        <span style="font-size: 18px;">✓</span>
-        <span>${message || 'OTP detected! Verifying...'}</span>
-      `;
+      iconSpan.textContent = '✓';
+      textSpan.textContent = message || 'OTP detected! Verifying...';
     } else {
       statusElement.className = 'waiting';
-      statusElement.innerHTML = `
-        <span style="font-size: 18px;">⏳</span>
-        <span>${message || 'Waiting for OTP entry...'}</span>
-      `;
+      iconSpan.textContent = '⏳';
+      textSpan.textContent = message || 'Waiting for OTP entry...';
     }
+
+    statusElement.appendChild(iconSpan);
+    statusElement.appendChild(textSpan);
   }
 
   /**
@@ -294,44 +304,114 @@ export class OtpOverlay {
     document.head.appendChild(this.styleElement);
   }
 
-  private generateHTML(): string {
+  /**
+   * Build the overlay DOM structure securely
+   * Uses DOM construction instead of innerHTML to prevent XSS attacks
+   */
+  private buildOverlayDOM(container: HTMLElement): void {
     const { message, instructions } = this.config;
 
-    return `
-      <div id="dealeredge-otp-card">
-        <div id="dealeredge-otp-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
-        </div>
+    // Create card container
+    const card = document.createElement('div');
+    card.id = 'dealeredge-otp-card';
 
-        <h2 id="dealeredge-otp-title">Verification Required</h2>
+    // Create icon container with SVG
+    const iconContainer = document.createElement('div');
+    iconContainer.id = 'dealeredge-otp-icon';
 
-        <p id="dealeredge-otp-message">${message}</p>
+    // Create SVG element (static, safe content)
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('stroke', 'currentColor');
 
-        ${instructions ? `
-          <div id="dealeredge-otp-instructions">
-            ${instructions}
-          </div>
-        ` : ''}
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('d', 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z');
 
-        <div id="dealeredge-otp-timer">
-          <span id="dealeredge-otp-timer-icon">⏱</span>
-          <span>Time remaining: </span>
-          <span id="dealeredge-otp-timer-text">5:00</span>
-        </div>
+    svg.appendChild(path);
+    iconContainer.appendChild(svg);
+    card.appendChild(iconContainer);
 
-        <div id="dealeredge-otp-status" class="waiting">
-          <span style="font-size: 18px;">⏳</span>
-          <span>Waiting for OTP entry...</span>
-        </div>
+    // Create title - static text, safe
+    const title = document.createElement('h2');
+    title.id = 'dealeredge-otp-title';
+    title.textContent = 'Verification Required';
+    card.appendChild(title);
 
-        <div id="dealeredge-otp-footer">
-          <p>Enter the verification code in the portal form above.</p>
-          <p>Having trouble? <a href="mailto:support@dealeredge.io">Contact support</a></p>
-        </div>
-      </div>
-    `;
+    // Create message - dynamic content, use textContent for safety
+    const messageEl = document.createElement('p');
+    messageEl.id = 'dealeredge-otp-message';
+    messageEl.textContent = message;
+    card.appendChild(messageEl);
+
+    // Create instructions if provided - dynamic content, use textContent for safety
+    if (instructions) {
+      const instructionsEl = document.createElement('div');
+      instructionsEl.id = 'dealeredge-otp-instructions';
+      instructionsEl.textContent = instructions;
+      card.appendChild(instructionsEl);
+    }
+
+    // Create timer section
+    const timer = document.createElement('div');
+    timer.id = 'dealeredge-otp-timer';
+
+    const timerIcon = document.createElement('span');
+    timerIcon.id = 'dealeredge-otp-timer-icon';
+    timerIcon.textContent = '⏱';
+
+    const timerLabel = document.createElement('span');
+    timerLabel.textContent = 'Time remaining: ';
+
+    const timerText = document.createElement('span');
+    timerText.id = 'dealeredge-otp-timer-text';
+    timerText.textContent = '5:00';
+
+    timer.appendChild(timerIcon);
+    timer.appendChild(timerLabel);
+    timer.appendChild(timerText);
+    card.appendChild(timer);
+
+    // Create status section
+    const status = document.createElement('div');
+    status.id = 'dealeredge-otp-status';
+    status.className = 'waiting';
+
+    const statusIcon = document.createElement('span');
+    statusIcon.style.fontSize = '18px';
+    statusIcon.textContent = '⏳';
+
+    const statusText = document.createElement('span');
+    statusText.textContent = 'Waiting for OTP entry...';
+
+    status.appendChild(statusIcon);
+    status.appendChild(statusText);
+    card.appendChild(status);
+
+    // Create footer
+    const footer = document.createElement('div');
+    footer.id = 'dealeredge-otp-footer';
+
+    const footerText1 = document.createElement('p');
+    footerText1.textContent = 'Enter the verification code in the portal form above.';
+
+    const footerText2 = document.createElement('p');
+    footerText2.textContent = 'Having trouble? ';
+
+    const supportLink = document.createElement('a');
+    supportLink.href = 'mailto:support@dealeredge.io';
+    supportLink.textContent = 'Contact support';
+
+    footerText2.appendChild(supportLink);
+    footer.appendChild(footerText1);
+    footer.appendChild(footerText2);
+    card.appendChild(footer);
+
+    // Append card to container
+    container.appendChild(card);
   }
 
   private startTimer(): void {

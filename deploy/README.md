@@ -262,6 +262,111 @@ doctl apps console <app-id>
 doctl apps spec get <app-id> > exported-spec.yaml
 ```
 
+## Monorepo Build Configuration
+
+This project is a monorepo with multiple workspaces. The API deployment requires special npm configuration to build correctly on DigitalOcean App Platform.
+
+### Required Environment Variables for Build
+
+The following environment variables are set in the API spec files to handle monorepo-specific build issues:
+
+| Variable | Value | Purpose |
+|----------|-------|---------|
+| `NPM_CONFIG_IGNORE_SCRIPTS` | `true` | Prevents npm from running `postinstall` scripts from other workspaces (e.g., `wxt prepare` in the extension package) |
+| `NPM_CONFIG_PRODUCTION` | `false` | Prevents the Heroku buildpack from pruning devDependencies, which are needed for build tools (`nest`, `prisma`) |
+
+### Build Command Explanation
+
+The API build command is:
+
+```bash
+npm ci && npm run prisma:generate -w @dealeredge/api && npm run build -w @dealeredge/api
+```
+
+1. **`npm ci`** - Clean install of all dependencies
+2. **`npm run prisma:generate -w @dealeredge/api`** - Generate Prisma client (required before TypeScript compilation since `@prisma/client` types are generated)
+3. **`npm run build -w @dealeredge/api`** - Run NestJS build for the API workspace
+
+### Why These Settings Are Needed
+
+When `npm ci` runs in a monorepo:
+- It installs dependencies for **all workspaces**, not just the target
+- It runs `postinstall` scripts for all packages
+- The `extension` workspace has `"postinstall": "wxt prepare"` which fails because `wxt` is a devDependency and `NODE_ENV=production` prevents devDependency installation
+
+The DigitalOcean Heroku buildpack also runs a "Pruning devDependencies" step after install, which:
+- Removes packages like `@nestjs/cli` and `prisma`
+- Triggers postinstall scripts again, causing the same `wxt: not found` error
+
+Setting `NPM_CONFIG_IGNORE_SCRIPTS=true` prevents all lifecycle scripts from running, and `NPM_CONFIG_PRODUCTION=false` prevents the prune step from removing build tools.
+
+### Setting Secrets via doctl
+
+Secrets with `scope: RUN_TIME` and `type: SECRET` need values set in DigitalOcean. To set them:
+
+1. **Generate a secret** (e.g., JWT_SECRET):
+   ```bash
+   openssl rand -base64 64
+   ```
+
+2. **Update the spec file temporarily** with the value, update the app, then remove from file:
+   ```bash
+   # Edit spec to add value, then:
+   doctl apps update <app-id> --spec deploy/<env>/api.yaml
+   # Remove value from spec file (don't commit secrets to git)
+   ```
+
+3. **Or use the DigitalOcean Console**:
+   - Go to Apps > Select app > Settings > App-Level Environment Variables
+   - Click "Edit" and add the secret value
+
+## Troubleshooting
+
+### Build Error: `wxt: not found` or `nest: not found`
+
+**Cause**: Missing `NPM_CONFIG_IGNORE_SCRIPTS` or `NPM_CONFIG_PRODUCTION` environment variables.
+
+**Fix**: Ensure both are set in the API spec:
+```yaml
+envs:
+  - key: NPM_CONFIG_IGNORE_SCRIPTS
+    value: "true"
+  - key: NPM_CONFIG_PRODUCTION
+    value: "false"
+```
+
+### Build Error: `Property 'X' does not exist on type 'PrismaService'`
+
+**Cause**: Prisma client not generated before build.
+
+**Fix**: Ensure `prisma:generate` runs before `nest build` in the build command:
+```yaml
+build_command: npm ci && npm run prisma:generate -w @dealeredge/api && npm run build -w @dealeredge/api
+```
+
+### Runtime Error: `JWT_SECRET is not defined` or `DATABASE_URL resolved to an empty string`
+
+**Cause**: Required secrets not configured in DigitalOcean.
+
+**Fix**: Set the secret values via DigitalOcean Console or by temporarily adding them to the spec file and running `doctl apps update`.
+
+### Viewing Build/Deploy Logs
+
+```bash
+# List recent deployments
+doctl apps list-deployments <app-id>
+
+# View build logs for a specific deployment
+doctl apps logs <app-id> --type build --deployment <deployment-id>
+
+# View deploy/runtime logs
+doctl apps logs <app-id> --type deploy --deployment <deployment-id>
+
+# Follow live logs
+doctl apps logs <app-id> --follow
+```
+
+
 ## File Structure
 
 ```

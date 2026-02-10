@@ -1,0 +1,323 @@
+[
+  {
+    "repairOrderNumber": "6021458",
+    "repairOrderOpenedDate": "2026-01-21",
+    "lastUpdateDateTime": "2026-01-31T05:18:53Z",
+    "departmentCode": "MR",
+    "repairOrderParties": [
+      {
+        "partyType": "OwnerParty",
+        "customerTypeCode": "Person",
+        "businessTypeCode": "Retail",
+        "address": [
+          {
+            "lineOne": "PO BOX 492",
+            "cityName": "MIDWAY",
+            "postCode": "75852",
+            "stateOrProvinceCountrySubDivisionId": "TX",
+            "countyCountrySubDivision": "MADISON",
+            "privacy": [
+              {
+                "okToContact": true
+              }
+            ]
+          }
+        ],
+        "idList": [
+          {
+            "id": "1154256",
+            "typeId": "DMSId"
+          }
+        ],
+        "givenName": "MICHAEL",
+        "familyName": "FERGUSON",
+        "communication": [
+          {
+            "channelCode": "Home",
+            "channelType": "Phone",
+            "completeNumber": "979-324-0645",
+            "privacy": [
+              {
+                "okToContact": true
+              }
+            ]
+          },
+          {
+            "channelCode": "Cell",
+            "channelType": "Phone",
+            "completeNumber": "936-348-8260",
+            "privacy": [
+              {
+                "okToContact": true
+              }
+            ]
+          },
+          {
+            "emailAddress": "mferguson@foundationauto.com",
+            "channelCode": "Personal",
+            "channelType": "Email",
+            "privacy": [
+              {
+                "okToContact": true
+              }
+            ]
+          }
+        ],
+        "privacy": {
+          "mail": [
+            {
+              "okToContact": true
+            }
+          ],
+          "call": [
+            {
+              "okToContact": true
+            }
+          ],
+          "email": [
+            {
+              "okToContact": true
+            }
+          ]
+        }
+      },
+      {
+        "partyType": "ServiceAdvisorParty",
+        "customerTypeCode": "Person",
+        "idList": [
+          {
+            "typeId": "DMSId",
+            "id": "930"
+          },
+          {
+            "typeId": "OEMId",
+            "id": "101930"
+          }
+        ],
+        "preferredName": "Michael Ferguson"
+      },
+      {
+        "partyType": "ServiceTechnicianParty",
+        "customerTypeCode": "Person",
+        "idList": [
+          {
+            "typeId": "DMSId",
+            "id": "999"
+          },
+          {
+            "typeId": "OEMId",
+            "id": "999"
+          },
+          {
+            "typeId": "Other",
+            "id": "999",
+            "typeIdDescription": "PayrollEmployeeNumber"
+          }
+        ],
+        "preferredName": "HOUSE TECH"
+      },
+      {
+        "partyType": "CounterPersonParty",
+        "customerTypeCode": "Person"
+      }
+    ],
+    "repairOrderStatus": "Open",
+    "inDistanceMeasure": 40974,
+    "outDistanceMeasure": 40976,
+    "promisedRepairCompletionDateTime": "2026-01-21T17:00:00.000Z",
+    "vehicleHatNumber": "MF5",
+    "repairOrderCompletedDateTime": "2026-01-21T17:00:00.000Z",
+    "repairOrderVehicleLineItem": {
+      "vehicle": {
+        "model": "1500",
+        "modelYear": 2023,
+        "make": "RAM",
+        "colorGroup": [
+          {
+            "colorItemCode": "Exterior",
+            "colorName": "WHITE"
+          }
+        ],
+        "vehicleId": "1C6SRFJT8PN576028",
+        "actualOdometer": 40976,
+        "inServiceDate": "2024-11-04"
+      }
+    },
+    "serviceComponents": [
+      {
+        "componentTypeCode": "Parts",
+        "pricing": [
+          {
+            "chargeAmount": 0,
+            "priceCode": "TotalPrice"
+          }
+        ]
+      },
+      {
+        "componentTypeCode": "Labor",
+        "pricing": [
+          {
+            "chargeAmount": 0,
+            "priceCode": "TotalPrice"
+          }
+        ]
+      },
+      {
+        "componentTypeCode": "HazardousMaterials",
+        "pricing": [
+          {
+            "chargeAmount": 0,
+            "priceCode": "TotalPrice"
+          }
+        ]
+      }
+    ],
+    "sublet": [
+      {
+        "pricing": [
+          {
+            "priceCode": "TotalPrice",
+            "chargeAmount": 0
+          }
+        ]
+      }
+    ],
+    "price": [
+      {
+        "chargeAmount": 0,
+        "priceCode": "ServiceContractDeductible"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "ServiceContract2Deductible"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "WarrantyDeductible"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayShopSupplies"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "WarrantyShopSupplies"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "InternalShopSupplies"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "ServiceContractShopSupplies"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayDiscountAmount"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayTotalDiscount"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayTotalSale"
+      }
+    ],
+    "tax": [
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayTax1Amount"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayTax2Amount"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayTax3Amount"
+      },
+      {
+        "chargeAmount": 0,
+        "priceCode": "CustomerPayTax4Amount"
+      }
+    ],
+    "job": [
+      {
+        "jobNumber": 1,
+        "operationId": "TEST",
+        "codesAndCommentsExpanded": {
+          "complaintDescription": "TEST, CUSTOMER STATES HEADLIGHT NOT WORKING RIGHT SIDE",
+          "causeDescription": "COMPLETE REPAIRS",
+          "correctionDescription": "REPAIRS COMPLETED"
+        },
+        "serviceParts": [
+          {
+            "partId": "68357422AA",
+            "itemIdDescription": "OIL: 5W40",
+            "itemQuantity": 1,
+            "groupNumberCode": 104,
+            "partSourceCode": "CH",
+            "pricing": [
+              {
+                "chargeAmount": 5.5,
+                "priceCode": "UnitCost"
+              },
+              {
+                "chargeAmount": 9.18,
+                "priceCode": "ListPrice"
+              },
+              {
+                "chargeAmount": 7.7,
+                "priceCode": "Other",
+                "priceDescription": "Trade Price"
+              },
+              {
+                "chargeAmount": 9.18,
+                "priceCode": "Other",
+                "priceDescription": "Flat Price"
+              },
+              {
+                "chargeAmount": 0.01,
+                "priceCode": "Other",
+                "priceDescription": "Net Price"
+              },
+              {
+                "chargeAmount": 9.18,
+                "priceCode": "Other",
+                "priceDescription": "Book List"
+              },
+              {
+                "chargeAmount": 0,
+                "priceCode": "DiscountAmount"
+              },
+              {
+                "chargeAmount": 0,
+                "priceCode": "Other",
+                "priceDescription": "Paint And Materials Cost"
+              },
+              {
+                "chargeAmount": 0,
+                "priceCode": "Other",
+                "priceDescription": "Paint And Materials Retail"
+              }
+            ]
+          }
+        ],
+        "serviceLabor": [
+          {
+            "serviceTechnicianIds": ["999"]
+          }
+        ],
+        "warrantyClaim": {
+          "authorizationCode": "Y"
+        },
+        "hazmatIndicator": false,
+        "addOnRepairIndicator": false,
+        "repeatRepairIndicator": false,
+        "jobStatusCode": "Completed ",
+        "jobType": "Warranty"
+      }
+    ]
+  }
+]
