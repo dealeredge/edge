@@ -17,9 +17,14 @@ import { CLAIMS_QUEUE } from './constants';
     MotiveRetailModule.forRootAsync(),
     BullModule.registerQueue({
       name: CLAIMS_QUEUE,
+      settings: {
+        lockDuration: 300000, // 5 minutes lock duration
+        stalledInterval: 300000, // Check stalled jobs every 5 minutes
+        maxStalledCount: 2, // Allow 2 stalls before failing
+      },
       defaultJobOptions: {
-        removeOnComplete: 10,
-        removeOnFail: 5,
+        removeOnComplete: 100,
+        removeOnFail: 100,
         attempts: 3,
         backoff: {
           type: 'exponential',

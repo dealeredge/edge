@@ -3,8 +3,15 @@ import { PrismaService } from '@libs/prisma';
 import { Job } from 'bull';
 import { format } from 'date-fns';
 
-import { Process, Processor } from '@nestjs/bull';
-import { Logger } from '@nestjs/common';
+import {
+  OnQueueActive,
+  OnQueueCompleted,
+  OnQueueFailed,
+  OnQueueStalled,
+  Process,
+  Processor,
+} from '@nestjs/bull';
+import { Logger, OnModuleInit } from '@nestjs/common';
 
 import { ClaimStatus } from '@prisma/client';
 
@@ -14,10 +21,12 @@ export interface DealershipDateRangeJobData {
   dealership: any; // Complete dealership object with relations
   startDate: string; // ISO date string (YYYY-MM-DD)
   endDate: string; // ISO date string (YYYY-MM-DD)
+  batchId?: string; // Batch ID for tracking related jobs
+  priority?: number; // Job priority level
 }
 
 @Processor(CLAIMS_QUEUE)
-export class ClaimsProcessor {
+export class ClaimsProcessor implements OnModuleInit {
   private readonly logger = new Logger(ClaimsProcessor.name);
 
   constructor(
@@ -25,9 +34,44 @@ export class ClaimsProcessor {
     private readonly motiveRetailService: MotiveRetailService,
   ) {}
 
+  onModuleInit() {
+    this.logger.log(
+      'ClaimsProcessor initialized and registered for queue: ' + CLAIMS_QUEUE,
+    );
+  }
+
+  @OnQueueActive()
+  onActive(job: Job<DealershipDateRangeJobData>) {
+    this.logger.log(
+      `[Queue] Job ${job.id} started - dealership: ${job.data.dealership?.name} (${job.data.startDate} to ${job.data.endDate})`,
+    );
+  }
+
+  @OnQueueCompleted()
+  onCompleted(job: Job<DealershipDateRangeJobData>, result: number) {
+    this.logger.log(
+      `[Queue] Job ${job.id} completed - dealership: ${job.data.dealership?.name} - created ${result} claims`,
+    );
+  }
+
+  @OnQueueFailed()
+  onFailed(job: Job<DealershipDateRangeJobData>, error: Error) {
+    this.logger.error(
+      `[Queue] Job ${job.id} failed - dealership: ${job.data.dealership?.name} - error: ${error.message}`,
+      error.stack,
+    );
+  }
+
+  @OnQueueStalled()
+  onStalled(job: Job<DealershipDateRangeJobData>) {
+    this.logger.warn(
+      `[Queue] Job ${job.id} stalled - dealership: ${job.data.dealership?.name} (${job.data.startDate} to ${job.data.endDate})`,
+    );
+  }
+
   @Process({
     name: 'process-dealership-claims',
-    concurrency: 20,
+    concurrency: 2,
   })
   public async processDealershipClaims(
     job: Job<DealershipDateRangeJobData>,
@@ -211,7 +255,7 @@ export class ClaimsProcessor {
         error,
       );
 
-      return 0;
+      throw error;
     }
   }
 

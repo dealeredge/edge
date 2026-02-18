@@ -141,7 +141,7 @@ doctl apps create --spec deploy/testing/backoffice.yaml
 # api.testing.dealeredge.io -> <api-app>.ondigitalocean.app
 
 # 7. Set secrets in DO Console (including database connection details)
-# 8. Run migrations via DO Console
+# 8. Run database migrations and seed (see "Database Setup" section below)
 ```
 
 ### Deploy Production Environment
@@ -167,8 +167,87 @@ doctl apps create --spec deploy/production/backoffice.yaml
 # api.dealeredge.io -> <api-app>.ondigitalocean.app
 
 # 7. Set secrets in DO Console (including database connection details)
-# 8. Run migrations via DO Console
+# 8. Run database migrations and seed (see "Database Setup" section below)
 ```
+
+## Database Setup
+
+After creating the managed PostgreSQL databases, you need to retrieve connection strings, run migrations, and seed initial data. All commands below are run from the **repository root**.
+
+### 1. Get Database Connection URLs
+
+Use `doctl` to retrieve the connection URI for each managed database:
+
+```bash
+# List all managed databases to find their IDs
+doctl databases list --format ID,Name,Engine,Region
+
+# Get the connection URI for a specific database
+doctl databases connection <database-id> --format URI --no-header
+```
+
+Example output:
+
+```
+postgresql://doadmin:<password>@dealeredge-db-testing-do-user-XXXXX-0.j.db.ondigitalocean.com:25060/defaultdb?sslmode=require
+```
+
+This URI is the value you set for the `DATABASE_URL` secret in DigitalOcean App Platform.
+
+### 2. Run Migrations
+
+Prisma migrations are tracked in `apps/api/prisma/migrations/`. Use `prisma migrate deploy` to apply pending migrations to remote databases. This command only applies existing migration files and is safe for production use.
+
+```bash
+# Deploy migrations to testing
+DATABASE_URL="<testing-database-url>" npx prisma migrate deploy
+
+# Deploy migrations to production
+DATABASE_URL="<production-database-url>" npx prisma migrate deploy
+```
+
+> **Note**: Always use `prisma migrate deploy` for remote/production databases. Never use `prisma migrate dev` against remote databases as it can reset data.
+
+### 3. Seed Initial Data
+
+The seed script creates the base data required for the application to function (OEMs, DMS providers, roles, and initial users). It uses upsert logic, so it is safe to run multiple times.
+
+```bash
+# Seed testing database
+DATABASE_URL="<testing-database-url>" npx prisma db seed
+
+# Seed production database
+DATABASE_URL="<production-database-url>" npx prisma db seed
+```
+
+### Quick Reference: Full Database Setup
+
+Combining all steps for a fresh environment setup:
+
+```bash
+# 1. Get the database ID
+doctl databases list --format ID,Name
+
+# 2. Get the connection URI
+DATABASE_URL=$(doctl databases connection <database-id> --format URI --no-header)
+
+# 3. Apply migrations
+DATABASE_URL="$DATABASE_URL" npx prisma migrate deploy
+
+# 4. Seed the database
+DATABASE_URL="$DATABASE_URL" npx prisma db seed
+```
+
+### Creating New Migrations
+
+When the Prisma schema changes, create a new migration locally:
+
+```bash
+# Generate a new migration (requires a running local database)
+npx prisma migrate dev --name <migration-name>
+```
+
+Commit the generated migration file in `apps/api/prisma/migrations/`, then deploy it to remote databases using `prisma migrate deploy`.
 
 ## Required Secrets
 
@@ -365,7 +444,6 @@ doctl apps logs <app-id> --type deploy --deployment <deployment-id>
 # Follow live logs
 doctl apps logs <app-id> --follow
 ```
-
 
 ## File Structure
 

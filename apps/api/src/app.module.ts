@@ -1,5 +1,4 @@
 import { CommonModule } from '@libs/common';
-import { MotiveRetailModule } from '@libs/motive-retail';
 
 import { BullModule } from '@nestjs/bull';
 import { Module } from '@nestjs/common';
@@ -55,7 +54,6 @@ import { UsersModule } from './users/users.module';
       },
       inject: [ConfigService],
     }),
-    MotiveRetailModule.forRootAsync(),
     ScheduleModule.forRoot(),
     CommonModule,
     AuthModule,

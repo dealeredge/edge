@@ -86,13 +86,6 @@ export class OemsService {
     const pageNumber = Math.max(1, page); // Ensure page is at least 1
     const skip = (pageNumber - 1) * limit;
 
-    // Debug logging
-    console.log('OEMs findAll filters:', filters);
-
-    console.log('isIntegrated value:', filters.isIntegrated);
-
-    console.log('isIntegrated type:', typeof filters.isIntegrated);
-
     const where: Prisma.OEMWhereInput = {
       ...(filters.name && {
         name: {
@@ -116,8 +109,6 @@ export class OemsService {
         isIntegrated: filters.isIntegrated,
       }),
     };
-
-    console.log('Final Prisma where clause:', JSON.stringify(where, null, 2));
 
     const [total, rawData] = await Promise.all([
       this.prisma.oEM.count({ where }),

@@ -13,7 +13,17 @@ import { CLAIMS_QUEUE } from './claims/constants';
 import { MAIL_QUEUE } from './mail/constants';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const logLevel = process.env.LOG_LEVEL || 'log';
+  const logLevels: Record<string, string[]> = {
+    debug: ['debug', 'log', 'warn', 'error'],
+    log: ['log', 'warn', 'error'],
+    warn: ['warn', 'error'],
+    error: ['error'],
+  };
+
+  const app = await NestFactory.create(AppModule, {
+    logger: (logLevels[logLevel] || logLevels.log) as any,
+  });
 
   // Get ConfigService instance
   const configService = app.get(ConfigService);

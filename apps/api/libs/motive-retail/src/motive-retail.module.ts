@@ -45,7 +45,7 @@ export class MotiveRetailModule {
   public static forRootAsync(): DynamicModule {
     return {
       module: MotiveRetailModule,
-      imports: [HttpModule, ConfigModule],
+      imports: [HttpModule.register({ timeout: 120000 }), ConfigModule],
       providers: [
         {
           provide: MOTIVE_RETAIL_OPTIONS,

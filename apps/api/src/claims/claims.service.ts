@@ -18,7 +18,7 @@ import { Claim, ClaimRejectionRisk, DealershipStatus, Prisma, RejectionRiskLevel
 
 import { CurrentUserData } from '../auth/decorators/current-user.decorator';
 import { StorageService, UploadResult } from '../storage/storage.service';
-import { ClaimsProcessor } from './claims.processor';
+import { ClaimsProcessor, DealershipDateRangeJobData } from './claims.processor';
 import { CLAIMS_QUEUE } from './constants';
 import { CreateClaimDto } from './dto/create-claim.dto';
 import { FindAllClaimsDto } from './dto/find-all-claims.dto';
@@ -29,14 +29,6 @@ import { JobsStatusResponseDto } from './dto/jobs-status-response.dto';
 import { JobStatusDto } from './dto/job-status.dto';
 import { JobStatus } from './dto/job-status.enum';
 import { v4 as uuidv4 } from 'uuid';
-
-export interface DealershipDateRangeJobData {
-  dealership: any; // Complete dealership object with relations
-  startDate: string; // ISO date string (YYYY-MM-DD)
-  endDate: string; // ISO date string (YYYY-MM-DD)
-  batchId?: string; // Batch ID for tracking related jobs
-  priority?: number; // Job priority level
-}
 
 interface JobMetadata {
   id: string;
@@ -495,13 +487,6 @@ export class ClaimsService {
 
           const queuePromise = this.claimsQueue
             .add('process-dealership-claims', jobData, {
-              removeOnComplete: 10,
-              removeOnFail: 5,
-              attempts: 3,
-              backoff: {
-                type: 'exponential',
-                delay: 5000,
-              },
               priority: 5,
             })
             .then((job) => {
